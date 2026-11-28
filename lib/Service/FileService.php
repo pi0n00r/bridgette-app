@@ -80,9 +80,10 @@ final class FileService {
 			if ($etag === null) {
 				throw ApiException::precondition('An ETag from a fresh read is required to replace a file.');
 			}
-			$currentEtag = $this->etagGuard->strongFile($node->getStorage(), $node->getInternalPath());
-			$this->etagGuard->assertMatches($etag, $currentEtag);
-			$this->mutationContext->beginReplace($node->getStorage()->getId(), $node->getInternalPath(), $currentEtag);
+			// The storage wrapper validates the supplied ETag after Nextcloud has
+			// acquired the file's native write lock. Hashing here would race an
+			// encrypted concurrent writer before that lock boundary.
+			$this->mutationContext->beginReplace($node->getStorage()->getId(), $node->getInternalPath(), $etag);
 			try {
 				$node->putContent($content);
 			} catch (LockedException) {
