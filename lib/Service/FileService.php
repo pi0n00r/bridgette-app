@@ -68,7 +68,6 @@ final class FileService {
 		}
 
 		$userFolder = $this->userFolder();
-		$writtenEtag = null;
 		if ($userFolder->nodeExists($path)) {
 			if ($create) {
 				throw ApiException::conflict('The file already exists.');
@@ -81,12 +80,11 @@ final class FileService {
 			if ($etag === null) {
 				throw ApiException::precondition('An ETag from a fresh read is required to replace a file.');
 			}
-			$this->etagGuard->assertMatches($etag, $node->getEtag());
-			$this->mutationContext->beginReplace('/' . ltrim($path, '/'), $etag);
+			$currentEtag = $this->etagGuard->strongFile($node->getStorage(), $node->getInternalPath());
+			$this->etagGuard->assertMatches($etag, $currentEtag);
+			$this->mutationContext->beginReplace($node->getStorage()->getId(), $node->getInternalPath(), $currentEtag);
 			try {
 				$node->putContent($content);
-				$this->throwMutationRejection();
-				$writtenEtag = $node->getEtag();
 			} catch (LockedException) {
 				throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
 			} finally {
@@ -106,11 +104,10 @@ final class FileService {
 				throw ApiException::badRequest('The parent path is not a folder.');
 			}
 			$this->excludedTagGuard->assertVisible($parent, $userFolder);
-			$this->mutationContext->beginCreate('/' . ltrim($path, '/'));
+			$internalPath = rtrim($parent->getInternalPath(), '/') . '/' . basename($path);
+			$this->mutationContext->beginCreate($parent->getStorage()->getId(), $internalPath);
 			try {
-				$node = $parent->newFile(basename($path), $content);
-				$this->throwMutationRejection();
-				$writtenEtag = $node->getEtag();
+				$parent->newFile(basename($path), $content);
 			} catch (LockedException) {
 				throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
 			} finally {
@@ -118,14 +115,7 @@ final class FileService {
 			}
 		}
 
-		return $this->snapshotAfterWrite($path, $content, $writtenEtag);
-	}
-
-	private function throwMutationRejection(): void {
-		$rejection = $this->mutationContext->rejection();
-		if ($rejection !== null) {
-			throw $rejection;
-		}
+		return $this->snapshotAfterWrite($path, $content);
 	}
 
 	private function userFolder(): Folder {
@@ -133,7 +123,7 @@ final class FileService {
 	}
 
 	/** @return array<string, mixed> */
-	private function snapshotAfterWrite(string $path, string $expectedContent, ?string $writtenEtag): array {
+	private function snapshotAfterWrite(string $path, string $expectedContent): array {
 		$userFolder = $this->userFolder();
 		if (!$userFolder->nodeExists($path)) {
 			throw ApiException::conflict('The file changed immediately after the write; read it again before retrying.');
@@ -153,9 +143,6 @@ final class FileService {
 			if (!$fresh instanceof File) {
 				throw ApiException::conflict('The path changed immediately after the write; read it again before retrying.');
 			}
-			if ($writtenEtag !== null && !hash_equals($writtenEtag, $fresh->getEtag())) {
-				throw ApiException::conflict('The file changed immediately after the write; read it again before retrying.');
-			}
 			$content = $fresh->getContent();
 			$result = $this->fileResult($path, $fresh, $content);
 		} finally {
@@ -170,12 +157,13 @@ final class FileService {
 
 	/** @return array<string, mixed> */
 	private function fileResult(string $path, File $file, string $content): array {
+		$sha256 = hash('sha256', $content);
 		return [
 			'path' => $path,
-			'etag' => $file->getEtag(),
+			'etag' => $this->etagGuard->strongContent($content),
 			'size' => strlen($content),
 			'mimetype' => $file->getMimeType(),
-			'sha256' => hash('sha256', $content),
+			'sha256' => $sha256,
 			'content_base64' => base64_encode($content),
 		];
 	}

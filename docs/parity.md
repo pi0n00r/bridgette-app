@@ -6,7 +6,8 @@ same candidate release.
 ## Bridgette-owned behavior
 
 1. **Files**
-   - Reads return exact bytes, ETag, size, MIME type, and SHA-256.
+   - Reads return exact bytes, a strong SHA-256 content ETag, size, MIME type,
+     and SHA-256.
    - Existing writes require a fresh strong ETag and verify stored bytes.
    - New writes are explicit and never silently replace an existing path.
    - A file or ancestor tagged `mcp-exclude` is rejected.
@@ -57,6 +58,7 @@ The fresh-install application gate can be repeated with:
 
 ```sh
 tests/integration/run-nextcloud34.sh
+NEXTCLOUD_DATABASE=pgsql tests/integration/run-nextcloud34.sh
 ```
 
 To verify the release archive instead of the working tree, extract it and set

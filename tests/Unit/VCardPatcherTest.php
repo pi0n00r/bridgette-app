@@ -84,6 +84,13 @@ final class VCardPatcherTest extends TestCase {
 		self::assertStringContainsString("TEL;TYPE=\"CELL\";X-LABEL=\"Desk:west;phone\":+14165550300\r\n", $updated);
 	}
 
+	public function testQuotedTypeListMatchesIndividualMembers(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE="work,cell,voice":', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;TYPE=CELL' => '+14165550310'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=\"work,cell,voice\":+14165550310\r\n", $updated);
+	}
+
 	public function testAddedDelimiterParameterIsQuoted(): void {
 		$updated = (new VCardPatcher())->patch(self::CARD, [], [], [[
 			'name' => 'EMAIL',

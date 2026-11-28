@@ -27,4 +27,11 @@ final class EtagGuardTest extends TestCase {
 		$this->expectException(ApiException::class);
 		(new EtagGuard())->assertMatches('W/"abc"', 'abc');
 	}
+
+	public function testStrongContentEtagIsStableAndNamesItsDigest(): void {
+		self::assertSame(
+			'"sha256:3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"',
+			(new EtagGuard())->strongContent('data'),
+		);
+	}
 }

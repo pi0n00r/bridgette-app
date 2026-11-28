@@ -80,7 +80,7 @@ final class CalendarService {
 		$calendarData = $this->ownedCalendar($calendar);
 		$uri = $this->nameGuard->objectName($uri, 'calendar object URI');
 		$data = $this->decodeAndValidate($icalendarBase64);
-		$this->mutationGuard->calendar($calendarData['id'], $uri, function () use ($calendarData, $uri, $data): void {
+		$this->mutationGuard->calendarCreate($calendarData['id'], function () use ($calendarData, $uri, $data): void {
 			if ($this->backend->getCalendarObject($calendarData['id'], $uri) !== null) {
 				throw ApiException::conflict('A calendar object with this URI already exists.');
 			}

@@ -7,11 +7,16 @@ declare(strict_types=1);
 
 namespace OCA\Bridgette\AppInfo;
 
-use OCA\Bridgette\Service\FileMutationGuardHook;
+use OC\Files\Filesystem;
+use OCA\Bridgette\Service\EtagGuard;
+use OCA\Bridgette\Service\FileMutationContext;
+use OCA\Bridgette\Storage\FileMutationStorageWrapper;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Files\Storage\IStorage;
+use OCP\Util;
 
 final class Application extends App implements IBootstrap {
 	public const APP_ID = 'bridgette';
@@ -21,11 +26,24 @@ final class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		Util::connectHook('OC_Filesystem', 'preSetup', $this, 'addStorageWrapper');
 	}
 
 	public function boot(IBootContext $context): void {
-		$context->injectFn(static function (FileMutationGuardHook $hook): void {
-			$hook->register();
-		});
+	}
+
+	/** @internal Nextcloud storage-wrapper registration has no public bootstrap API. */
+	public function addStorageWrapper(): void {
+		$mutationContext = $this->getContainer()->get(FileMutationContext::class);
+		$etagGuard = $this->getContainer()->get(EtagGuard::class);
+		Filesystem::addStorageWrapper(
+			'bridgette',
+			static fn (string $mountPoint, IStorage $storage): FileMutationStorageWrapper => new FileMutationStorageWrapper([
+				'storage' => $storage,
+				'context' => $mutationContext,
+				'etag_guard' => $etagGuard,
+			]),
+			20,
+		);
 	}
 }

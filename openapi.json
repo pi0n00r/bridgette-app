@@ -58,7 +58,7 @@
                 "properties": {
                   "path": {"type": "string"},
                   "contentBase64": {"type": "string", "description": "Exact file bytes encoded as base64."},
-                  "etag": {"type": "string", "description": "Required for replacement and obtained from readFile."},
+                  "etag": {"type": "string", "description": "Required for replacement; use the strong content ETag returned by readFile."},
                   "create": {"type": "boolean", "default": false}
                 }
               }

@@ -22,8 +22,41 @@ final class DavMutationGuard {
 	}
 
 	/** @template T @param callable(): T $operation @return T */
+	public function contactCreate(int|string $addressBookId, callable $operation): mixed {
+		return $this->withCollectionLock('addressbooks', $addressBookId, $operation);
+	}
+
+	/** @template T @param callable(): T $operation @return T */
 	public function calendar(int|string $calendarId, string $uri, callable $operation): mixed {
 		return $this->withRowLock('calendarobjects', 'calendarid', $calendarId, $uri, $operation, 'calendartype', 0);
+	}
+
+	/** @template T @param callable(): T $operation @return T */
+	public function calendarCreate(int|string $calendarId, callable $operation): mixed {
+		return $this->withCollectionLock('calendars', $calendarId, $operation);
+	}
+
+	/** @template T @param callable(): T $operation @return T */
+	private function withCollectionLock(string $table, int|string $collectionId, callable $operation): mixed {
+		return $this->transaction(function () use ($table, $collectionId, $operation): mixed {
+			$query = $this->db->getQueryBuilder();
+			$query->select('id')
+				->from($table)
+				->where($query->expr()->eq(
+					'id',
+					$query->createNamedParameter($collectionId, IQueryBuilder::PARAM_INT),
+				));
+			if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				$query->forUpdate();
+			}
+			$result = $query->executeQuery();
+			$found = $result->fetchOne();
+			$result->closeCursor();
+			if ($found === false) {
+				throw ApiException::notFound('The DAV collection no longer exists.');
+			}
+			return $operation();
+		});
 	}
 
 	/**
@@ -44,8 +77,7 @@ final class DavMutationGuard {
 		?string $typeColumn = null,
 		?int $typeValue = null,
 	): mixed {
-		$this->db->beginTransaction();
-		try {
+		return $this->transaction(function () use ($table, $collectionColumn, $collectionId, $uri, $operation, $typeColumn, $typeValue): mixed {
 			$query = $this->db->getQueryBuilder();
 			$query->select('id')
 				->from($table)
@@ -74,6 +106,14 @@ final class DavMutationGuard {
 			$result->fetchOne();
 			$result->closeCursor();
 
+			return $operation();
+		});
+	}
+
+	/** @template T @param callable(): T $operation @return T */
+	private function transaction(callable $operation): mixed {
+		$this->db->beginTransaction();
+		try {
 			$value = $operation();
 			$this->db->commit();
 			return $value;

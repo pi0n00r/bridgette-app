@@ -43,11 +43,6 @@ abstract class ApiController extends Controller {
 	/** @param callable(): array<string, mixed>|list<mixed> $operation */
 	protected function respondMutation(callable $operation, int $successStatus = 200): DataResponse {
 		return $this->respond(function () use ($operation): array {
-			$authorization = trim($this->request->getHeader('Authorization'));
-			$appApiAuthorization = trim($this->request->getHeader('AUTHORIZATION-APP-API'));
-			if ($authorization === '' && $appApiAuthorization === '') {
-				throw ApiException::forbidden('Mutating API requests require explicit API or AppAPI authentication.');
-			}
 			if (trim($this->request->getHeader('Cookie')) !== '') {
 				throw ApiException::forbidden('Mutating API requests do not accept browser session cookies.');
 			}

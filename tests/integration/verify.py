@@ -105,23 +105,40 @@ def main() -> None:
 	})
 	assert base64.b64decode(updated["content_base64"]) == b"verified replacement"
 
-	race_path = "Documents/bridgette-race.txt"
+	race_path = "Documents/cafe\u0301-bridgette-race.txt"
 	race_created = call("PUT", api + "/files/content", {
 		"path": race_path,
 		"contentBase64": base64.b64encode(b"race baseline").decode(),
 		"create": True,
 	}, 201)
-	def race_replace(content: bytes):
-		return request("PUT", api + "/files/content", {
+	def race_replace(request_data):
+		content, etag = request_data
+		status, payload = request("PUT", api + "/files/content", {
 			"path": race_path,
 			"contentBase64": base64.b64encode(content).decode(),
-			"etag": race_created["etag"],
+			"etag": etag,
 		})
-	with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-		race_results = list(executor.map(race_replace, [b"race one", b"race two"]))
-	assert sorted(status for status, _ in race_results) in ([200, 409], [200, 412]), race_results
-	race_read = call("GET", api + "/files/content?path=" + urllib.parse.quote(race_path))
-	assert base64.b64decode(race_read["content_base64"]) in {b"race one", b"race two"}
+		return content, status, payload
+	race_etag = race_created["etag"]
+	race_content = b"race baseline"
+	for round_number in range(8):
+		requests = [
+			(f"race {round_number} one".encode(), race_etag),
+			(f"race {round_number} two".encode(), race_etag),
+		]
+		with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+			race_results = list(executor.map(race_replace, requests))
+		statuses = [status for _, status, _ in race_results]
+		assert set(statuses) <= {200, 409, 412}, race_results
+		assert statuses.count(200) <= 1 and statuses.count(200) < len(statuses), race_results
+		race_read = call("GET", api + "/files/content?path=" + urllib.parse.quote(race_path))
+		if 200 in statuses:
+			race_content = next(content for content, status, _ in race_results if status == 200)
+			assert race_read["etag"] != race_etag
+		else:
+			assert race_read["etag"] == race_etag
+		assert base64.b64decode(race_read["content_base64"]) == race_content
+		race_etag = race_read["etag"]
 
 	card = (
 		"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bridgette-integration\r\n"
@@ -146,6 +163,23 @@ def main() -> None:
 	call("PATCH", contact_path, {"etag": contact["etag"], "set": {"FN": "stale"}}, 412)
 	call("DELETE", contact_path + "?etag=" + urllib.parse.quote(patched["etag"]), expected=200)
 	call("GET", contact_path, expected=404)
+
+	contact_race_path = api + "/contacts/contacts/bridgette-contact-race.vcf"
+	def race_contact(uid: str):
+		body = (
+			"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:" + uid + "\r\n"
+			"FN:" + uid + "\r\nEND:VCARD\r\n"
+		).encode()
+		status, payload = request("POST", contact_race_path, {
+			"vcardBase64": base64.b64encode(body).decode(),
+		})
+		return uid, status, payload
+	with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+		contact_race = list(executor.map(race_contact, ["contact-race-one", "contact-race-two"]))
+	assert sorted(status for _, status, _ in contact_race) == [201, 409], contact_race
+	contact_winner = next(uid for uid, status, _ in contact_race if status == 201)
+	contact_read = call("GET", contact_race_path)
+	assert f"UID:{contact_winner}\r\n".encode() in base64.b64decode(contact_read["vcard_base64"])
 
 	ics = (
 		"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette integration//EN\r\n"

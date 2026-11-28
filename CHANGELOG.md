@@ -2,13 +2,15 @@
 
 ## 0.2.0 - 2026-11-28
 
-- Require explicit API or AppAPI authentication for every mutating operation.
+- Require Nextcloud-verified, cookie-free API or AppAPI authentication for
+  every mutating operation.
 - Make file creation and replacement conditional inside Nextcloud's locked
-  native write path, and return a coherent locked snapshot after each write.
+  native write path using collision-resistant content ETags, and return a
+  coherent locked snapshot after each write.
 - Reject browser-cookie mutations even when a caller supplies an API-looking
   header; mutating routes accept only Nextcloud-verified API or AppAPI users.
-- Serialize CardDAV and CalDAV ETag checks with their mutations across
-  Nextcloud's supported database backends.
+- Serialize Bridgette CardDAV and CalDAV ETag checks and absent-object creates
+  across Nextcloud's supported database backends.
 - Restrict contacts and calendars to collections owned by the current user.
 - Preserve exact file-name whitespace, quoted vCard parameters, and
   multi-valued vCard parameter semantics.

@@ -5,11 +5,15 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 app_root=$(cd "${BRIDGETTE_APP_ROOT:-$repo}" && pwd)
 image=${NEXTCLOUD_IMAGE:-nextcloud:34-apache}
+database=${NEXTCLOUD_DATABASE:-sqlite}
+database_image=${NEXTCLOUD_DATABASE_IMAGE:-postgres:17-alpine}
 suffix="$$-${RANDOM}"
 container="bridgette-nc34-$suffix"
+database_container=""
 volume="bridgette-nc34-$suffix"
 network="bridgette-nc34-$suffix"
 password=$(openssl rand -hex 18)
+database_password=$(openssl rand -hex 18)
 viewer_commit=e4e46e9233b3e2e840bd01e7b645fac3cf9523fa
 viewer_tmp=''
 
@@ -21,7 +25,15 @@ cleanup() {
 			'test ! -f /var/www/html/data/nextcloud.log || tail -n 80 /var/www/html/data/nextcloud.log | cut -c1-4096' >&2 || true
 		docker logs --tail 80 "$container" >&2 || true
 	fi
+	if [[ "$status" -ne 0 && -n "$database_container" ]] \
+		&& docker inspect "$database_container" >/dev/null 2>&1; then
+		printf '\n--- Database integration failure diagnostics ---\n' >&2
+		docker logs --tail 80 "$database_container" >&2 || true
+	fi
 	docker rm -f "$container" >/dev/null 2>&1 || true
+	if [[ -n "$database_container" ]]; then
+		docker rm -f "$database_container" >/dev/null 2>&1 || true
+	fi
 	docker volume rm "$volume" >/dev/null 2>&1 || true
 	docker network rm "$network" >/dev/null 2>&1 || true
 	if [[ -n "$viewer_tmp" && "$viewer_tmp" == /tmp/bridgette-ocs-viewer.* ]]; then
@@ -34,6 +46,42 @@ trap cleanup EXIT
 docker pull "$image" >/dev/null
 docker volume create "$volume" >/dev/null
 docker network create "$network" >/dev/null
+
+install_args=(--database "$database" --admin-user admin --admin-pass "$password")
+case "$database" in
+	sqlite)
+		;;
+	pgsql)
+		database_container="bridgette-pg-$suffix"
+		docker pull "$database_image" >/dev/null
+		docker run -d --name "$database_container" \
+			--network "$network" \
+			--network-alias database.test \
+			--tmpfs /var/lib/postgresql/data:rw,size=1g \
+			-e POSTGRES_DB=nextcloud \
+			-e POSTGRES_USER=nextcloud \
+			-e POSTGRES_PASSWORD="$database_password" \
+			"$database_image" >/dev/null
+		for _ in $(seq 1 60); do
+			if docker exec "$database_container" pg_isready -q -U nextcloud -d nextcloud; then
+				break
+			fi
+			sleep 1
+		done
+		docker exec "$database_container" pg_isready -q -U nextcloud -d nextcloud
+		install_args+=(
+			--database-host database.test
+			--database-name nextcloud
+			--database-user nextcloud
+			--database-pass "$database_password"
+		)
+		;;
+	*)
+		printf 'Unsupported NEXTCLOUD_DATABASE: %s\n' "$database" >&2
+		exit 2
+		;;
+esac
+
 docker run -d --name "$container" \
 	--network "$network" \
 	--network-alias nextcloud.test \
@@ -50,8 +98,7 @@ for _ in $(seq 1 90); do
 	sleep 1
 done
 
-docker exec -u www-data "$container" php occ maintenance:install \
-	--database sqlite --admin-user admin --admin-pass "$password"
+docker exec -u www-data "$container" php occ maintenance:install "${install_args[@]}"
 docker exec -u www-data "$container" php occ config:system:set appcodechecker \
 	--type=boolean --value=true >/dev/null
 docker exec -u www-data "$container" php occ config:system:set trusted_domains 1 \
@@ -103,4 +150,4 @@ test "$status" = 403
 grep -q 'excluded from agent access' /tmp/bridgette-excluded-"$suffix".json
 rm -f /tmp/bridgette-excluded-"$suffix".json
 
-printf 'Nextcloud 34 integration passed\n'
+printf 'Nextcloud 34 integration passed (%s)\n' "$database"

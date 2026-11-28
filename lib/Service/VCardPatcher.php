@@ -178,10 +178,7 @@ final class VCardPatcher {
 			[$wantedKey, $wantedValue] = array_pad(explode('=', $wanted, 2), 2, '');
 			$matched = false;
 			foreach ($line['params'] as [$key, $value]) {
-				$values = array_map(
-					fn (string $part): string => $this->unquoteParameter($part),
-					$this->splitOutsideQuotes($value, ','),
-				);
+				$values = $this->parameterValues($key, $value);
 				if (strtoupper($key) === $wantedKey && in_array($wantedValue, array_map('strtoupper', $values), true)) {
 					$matched = true;
 					break;
@@ -211,6 +208,21 @@ final class VCardPatcher {
 			return implode(',', array_map($this->encodeParameterValue(...), $this->splitOutsideQuotes($value, ',')));
 		}
 		return $this->encodeParameterValue($value);
+	}
+
+	/** @return list<string> */
+	private function parameterValues(string $key, string $value): array {
+		if (!isset(self::LIST_PARAMETERS[strtoupper($key)])) {
+			return [$this->unquoteParameter($value)];
+		}
+
+		$values = [];
+		foreach ($this->splitOutsideQuotes($value, ',') as $part) {
+			foreach (explode(',', $this->unquoteParameter($part)) as $member) {
+				$values[] = $member;
+			}
+		}
+		return $values;
 	}
 
 	private function encodeParameterValue(string $value): string {
