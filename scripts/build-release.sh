@@ -19,7 +19,12 @@ rm -f "$output" "$output.sha256"
 git archive --format=tar --prefix=bridgette/ HEAD \
 	| gzip -n > "$output"
 touch -d "@$epoch" "$output"
-sha256sum "$output" > "$output.sha256"
+output_directory=$(dirname "$output")
+output_name=$(basename "$output")
+(
+	cd "$output_directory"
+	sha256sum "$output_name" > "$output_name.sha256"
+)
 
 listing=$(tar -tzf "$output")
 grep -qx 'bridgette/appinfo/info.xml' <<<"$listing"
