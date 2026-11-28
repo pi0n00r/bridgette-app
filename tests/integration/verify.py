@@ -77,7 +77,7 @@ def main() -> None:
 		"id": "bridgette",
 		"specs": ["bridgette"],
 		"name": "Bridgette",
-		"version": "0.2.0",
+		"version": "0.3.0",
 		"always_enabled": False,
 	}]
 	spec = call("GET", "/index.php/apps/ocs_api_viewer/apps/bridgette", ocs=True)
@@ -87,7 +87,7 @@ def main() -> None:
 		for method in ("get", "post", "put", "patch", "delete")
 		if method in item
 	]
-	assert len(operations) == len(set(operations)) == 16
+	assert len(operations) == len(set(operations)) == 21
 	call("PUT", api + "/files/content", {
 		"path": "Documents/cookie-must-not-land.txt",
 		"contentBase64": base64.b64encode(b"must not land").decode(),
@@ -101,6 +101,35 @@ def main() -> None:
 	assert status in {201, 204}, status
 	status, ordinary_read, _ = raw_request("GET", ordinary_path)
 	assert status == 200 and ordinary_read == ordinary, (status, ordinary_read)
+
+	directory_path = "Documents/bridgette-complete-listing"
+	directory = call("POST", api + "/files/directory", {"path": directory_path})
+	assert directory == {"path": directory_path, "created": True, "status_code": 201}
+	directory_again = call("POST", api + "/files/directory", {"path": directory_path})
+	assert directory_again == {"path": directory_path, "created": False, "status_code": 405}
+	for index in range(12):
+		payload = f"complete listing {index}\n".encode()
+		call("PUT", api + "/files/content", {
+			"path": f"{directory_path}/item-{index:02}.txt",
+			"contentBase64": base64.b64encode(payload).decode(),
+			"create": True,
+		}, 201)
+	complete_listing = call("GET", api + "/files?path=" + urllib.parse.quote(directory_path))
+	assert complete_listing["total_count"] == complete_listing["files_count"] == 12
+	assert complete_listing["directories_count"] == 0
+	assert [item["name"] for item in complete_listing["files"]] == [
+		f"item-{index:02}.txt" for index in range(12)
+	]
+	assert all(item["size"] is not None and item["file_id"] for item in complete_listing["files"])
+	search = call(
+		"GET",
+		api + "/files/search?scope=" + urllib.parse.quote(directory_path)
+		+ "&namePattern=" + urllib.parse.quote("item-0_.txt")
+		+ "&mimeType=" + urllib.parse.quote("text/plain")
+		+ "&limit=5",
+	)
+	assert search["total_found"] == 10 and len(search["results"]) == 5
+	assert search["filters_applied"]["limit"] == 5
 
 	books = call("GET", api + "/contacts/addressbooks")
 	assert any(book["uri"] == "contacts" for book in books)

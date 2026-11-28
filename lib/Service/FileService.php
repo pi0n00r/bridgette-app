@@ -11,6 +11,7 @@ use OCA\Bridgette\Exception\ApiException;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 
@@ -54,6 +55,97 @@ final class FileService {
 		} finally {
 			$node->unlock(ILockingProvider::LOCK_SHARED);
 		}
+	}
+
+	/** @return array<string, mixed> */
+	public function listing(string $path = ''): array {
+		$userFolder = $this->userFolder();
+		$folder = $this->folder($path, $userFolder);
+		$this->excludedTagGuard->assertVisible($folder, $userFolder);
+		$items = [];
+		foreach ($folder->getDirectoryListing() as $node) {
+			if ($this->excludedTagGuard->isVisible($node, $userFolder)) {
+				$items[] = $this->nodeResult($this->joinPath($path, $node->getName()), $node);
+			}
+		}
+		usort($items, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']));
+		$directoryCount = count(array_filter($items, static fn (array $item): bool => $item['is_directory']));
+		return [
+			'path' => ltrim($path, '/'),
+			'files' => $items,
+			'total_count' => count($items),
+			'directories_count' => $directoryCount,
+			'files_count' => count($items) - $directoryCount,
+			'total_size' => array_sum(array_map(
+				static fn (array $item): int => $item['is_directory'] ? 0 : $item['size'],
+				$items,
+			)),
+		];
+	}
+
+	/** @return array<string, mixed> */
+	public function search(string $scope = '', ?string $namePattern = null, ?string $mimeType = null, int $limit = 250): array {
+		$userFolder = $this->userFolder();
+		$folder = $this->folder($scope, $userFolder);
+		$this->excludedTagGuard->assertVisible($folder, $userFolder);
+		$limit = max(1, min(1000, $limit));
+		$pattern = $namePattern === null || $namePattern === '' ? null : $this->likePattern($namePattern);
+		$matches = [];
+		$stack = [[$folder, ltrim($scope, '/')]];
+		while ($stack !== []) {
+			[$current, $currentPath] = array_pop($stack);
+			foreach ($current->getDirectoryListing() as $node) {
+				if (!$this->excludedTagGuard->isVisible($node, $userFolder)) {
+					continue;
+				}
+				$path = $this->joinPath($currentPath, $node->getName());
+				if ($node instanceof Folder) {
+					$stack[] = [$node, $path];
+				}
+				if ($pattern !== null && preg_match($pattern, $node->getName()) !== 1) {
+					continue;
+				}
+				if ($mimeType !== null && $mimeType !== '' && $node->getMimeType() !== $mimeType) {
+					continue;
+				}
+				$matches[] = $this->nodeResult($path, $node);
+			}
+		}
+		usort($matches, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']));
+		return [
+			'results' => array_slice($matches, 0, $limit),
+			'total_found' => count($matches),
+			'scope' => ltrim($scope, '/'),
+			'filters_applied' => [
+				'name_pattern' => $namePattern,
+				'mime_type' => $mimeType,
+				'limit' => $limit,
+			],
+		];
+	}
+
+	/** @return array<string, mixed> */
+	public function createDirectory(string $path): array {
+		$path = $this->nameGuard->filePath($path);
+		$userFolder = $this->userFolder();
+		if ($userFolder->nodeExists($path)) {
+			$existing = $userFolder->get($path);
+			if (!$existing instanceof Folder) {
+				throw ApiException::conflict('The path exists and is not a folder.');
+			}
+			$this->excludedTagGuard->assertVisible($existing, $userFolder);
+			return ['path' => $path, 'created' => false, 'status_code' => 405];
+		}
+		$parentPath = dirname($path);
+		$parentPath = $parentPath === '.' ? '' : $parentPath;
+		$parent = $this->folder($parentPath, $userFolder);
+		$this->excludedTagGuard->assertVisible($parent, $userFolder);
+		try {
+			$parent->newFolder(basename($path));
+		} catch (LockedException) {
+			throw ApiException::conflict('The folder changed concurrently; inspect it before retrying.');
+		}
+		return ['path' => $path, 'created' => true, 'status_code' => 201];
 	}
 
 	/** @return array<string, mixed> */
@@ -121,6 +213,54 @@ final class FileService {
 
 	private function userFolder(): Folder {
 		return $this->rootFolder->getUserFolder($this->currentUser->id());
+	}
+
+	private function folder(string $path, Folder $userFolder): Folder {
+		$normalized = ltrim($path, '/');
+		if ($normalized === '') {
+			return $userFolder;
+		}
+		$normalized = $this->nameGuard->filePath($normalized);
+		if (!$userFolder->nodeExists($normalized)) {
+			throw ApiException::notFound('The folder does not exist.');
+		}
+		$node = $userFolder->get($normalized);
+		if (!$node instanceof Folder) {
+			throw ApiException::badRequest('The path does not identify a folder.');
+		}
+		return $node;
+	}
+
+	/** @return array<string, mixed> */
+	private function nodeResult(string $path, Node $node): array {
+		$isDirectory = $node instanceof Folder;
+		return [
+			'name' => $node->getName(),
+			'path' => ltrim($path, '/'),
+			'is_directory' => $isDirectory,
+			'size' => $isDirectory ? null : (int)$node->getSize(),
+			'content_type' => $node->getMimeType(),
+			'etag' => $node->getEtag(),
+			'last_modified' => gmdate('c', $node->getMTime()),
+			'file_id' => (int)$node->getId(),
+		];
+	}
+
+	private function joinPath(string $parent, string $name): string {
+		$parent = trim($parent, '/');
+		return $parent === '' ? $name : $parent . '/' . $name;
+	}
+
+	private function likePattern(string $pattern): string {
+		$expression = '';
+		foreach (mb_str_split($pattern) as $character) {
+			$expression .= match ($character) {
+				'%' => '.*',
+				'_' => '.',
+				default => preg_quote($character, '/'),
+			};
+		}
+		return '/^' . $expression . '$/iu';
 	}
 
 	/** @return array<string, mixed> */

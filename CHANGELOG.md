@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 - 2026-11-28
+
+- Add complete, untruncated directory listings and bounded recursive file
+  search while inheriting mcp-exclude on both scopes and returned nodes.
+- Add idempotent directory creation below visible parents.
+- Add a compact, complete Deck board overview with Personal Edition-compatible
+  status, label, assignee, archived-card, and description-preview behavior.
+- Add exact Deck card reads that verify board and stack identity and retain the
+  card ETag.
+- Expand the fresh Nextcloud 34 gate to prove listings beyond Context Agent's
+  ten-item tree preview, exact search totals, excluded-result omission, and
+  Bridgette-backed Deck reads.
+
 ## 0.2.0 - 2026-11-28
 
 - Require Nextcloud-verified, cookie-free API or AppAPI authentication for
