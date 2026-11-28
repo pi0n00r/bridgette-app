@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import json
 import os
 import urllib.error
@@ -17,13 +18,15 @@ AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
 
 
-def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False):
+def request(method: str, path: str, body=None, *, ocs: bool = False, extra_headers=None):
 	data = None if body is None else json.dumps(body).encode()
 	headers = {"Authorization": "Basic " + AUTH, "Content-Type": "application/json"}
 	if HOST:
 		headers["Host"] = HOST
 	if ocs or method in {"POST", "PUT", "PATCH", "DELETE"}:
 		headers["OCS-APIRequest"] = "true"
+	if extra_headers:
+		headers.update(extra_headers)
 	request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
 	try:
 		with urllib.request.urlopen(request) as response:
@@ -41,6 +44,11 @@ def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = 
 			"content_type": content_type,
 			"body": raw[:4096].decode("utf-8", errors="replace"),
 		}
+	return status, payload
+
+
+def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False, extra_headers=None):
+	status, payload = request(method, path, body, ocs=ocs, extra_headers=extra_headers)
 	assert status == expected, (method, path, status, payload)
 	return payload
 
@@ -64,6 +72,12 @@ def main() -> None:
 		if method in item
 	]
 	assert len(operations) == len(set(operations)) == 16
+	call("PUT", api + "/files/content", {
+		"path": "Documents/cookie-must-not-land.txt",
+		"contentBase64": base64.b64encode(b"must not land").decode(),
+		"create": True,
+	}, 403, extra_headers={"Cookie": "nc_session_id=browser-session"})
+	call("GET", api + "/files/content?path=Documents%2Fcookie-must-not-land.txt", expected=404)
 
 	books = call("GET", api + "/contacts/addressbooks")
 	assert any(book["uri"] == "contacts" for book in books)
@@ -90,6 +104,24 @@ def main() -> None:
 		"etag": created["etag"],
 	})
 	assert base64.b64decode(updated["content_base64"]) == b"verified replacement"
+
+	race_path = "Documents/bridgette-race.txt"
+	race_created = call("PUT", api + "/files/content", {
+		"path": race_path,
+		"contentBase64": base64.b64encode(b"race baseline").decode(),
+		"create": True,
+	}, 201)
+	def race_replace(content: bytes):
+		return request("PUT", api + "/files/content", {
+			"path": race_path,
+			"contentBase64": base64.b64encode(content).decode(),
+			"etag": race_created["etag"],
+		})
+	with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+		race_results = list(executor.map(race_replace, [b"race one", b"race two"]))
+	assert sorted(status for status, _ in race_results) in ([200, 409], [200, 412]), race_results
+	race_read = call("GET", api + "/files/content?path=" + urllib.parse.quote(race_path))
+	assert base64.b64decode(race_read["content_base64"]) in {b"race one", b"race two"}
 
 	card = (
 		"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bridgette-integration\r\n"

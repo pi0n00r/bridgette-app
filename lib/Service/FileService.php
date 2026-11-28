@@ -22,7 +22,8 @@ final class FileService {
 		private readonly IRootFolder $rootFolder,
 		private readonly NameGuard $nameGuard,
 		private readonly ExcludedTagGuard $excludedTagGuard,
-		private readonly WebDavFileWriter $writer,
+		private readonly EtagGuard $etagGuard,
+		private readonly FileMutationContext $mutationContext,
 	) {
 	}
 
@@ -67,6 +68,7 @@ final class FileService {
 		}
 
 		$userFolder = $this->userFolder();
+		$writtenEtag = null;
 		if ($userFolder->nodeExists($path)) {
 			if ($create) {
 				throw ApiException::conflict('The file already exists.');
@@ -78,6 +80,17 @@ final class FileService {
 			$this->excludedTagGuard->assertVisible($node, $userFolder);
 			if ($etag === null) {
 				throw ApiException::precondition('An ETag from a fresh read is required to replace a file.');
+			}
+			$this->etagGuard->assertMatches($etag, $node->getEtag());
+			$this->mutationContext->beginReplace('/' . ltrim($path, '/'), $etag);
+			try {
+				$node->putContent($content);
+				$this->throwMutationRejection();
+				$writtenEtag = $node->getEtag();
+			} catch (LockedException) {
+				throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
+			} finally {
+				$this->mutationContext->clear();
 			}
 		} else {
 			if (!$create) {
@@ -93,10 +106,26 @@ final class FileService {
 				throw ApiException::badRequest('The parent path is not a folder.');
 			}
 			$this->excludedTagGuard->assertVisible($parent, $userFolder);
+			$this->mutationContext->beginCreate('/' . ltrim($path, '/'));
+			try {
+				$node = $parent->newFile(basename($path), $content);
+				$this->throwMutationRejection();
+				$writtenEtag = $node->getEtag();
+			} catch (LockedException) {
+				throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
+			} finally {
+				$this->mutationContext->clear();
+			}
 		}
 
-		$writtenEtag = $this->writer->put($path, $content, $etag, $create);
 		return $this->snapshotAfterWrite($path, $content, $writtenEtag);
+	}
+
+	private function throwMutationRejection(): void {
+		$rejection = $this->mutationContext->rejection();
+		if ($rejection !== null) {
+			throw $rejection;
+		}
 	}
 
 	private function userFolder(): Folder {

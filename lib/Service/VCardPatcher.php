@@ -16,6 +16,7 @@ use Sabre\VObject\Reader;
  */
 final class VCardPatcher {
 	private const FOLD_LIMIT = 75;
+	private const LIST_PARAMETERS = ['PID' => true, 'SORT-AS' => true, 'TYPE' => true];
 
 	/**
 	 * @param array<string, string> $set
@@ -177,7 +178,10 @@ final class VCardPatcher {
 			[$wantedKey, $wantedValue] = array_pad(explode('=', $wanted, 2), 2, '');
 			$matched = false;
 			foreach ($line['params'] as [$key, $value]) {
-				$values = $this->splitOutsideQuotes($this->unquoteParameter($value), ',');
+				$values = array_map(
+					fn (string $part): string => $this->unquoteParameter($part),
+					$this->splitOutsideQuotes($value, ','),
+				);
 				if (strtoupper($key) === $wantedKey && in_array($wantedValue, array_map('strtoupper', $values), true)) {
 					$matched = true;
 					break;
@@ -194,16 +198,23 @@ final class VCardPatcher {
 	private function renderHead(string $name, array $params): string {
 		$head = $name;
 		foreach ($params as [$key, $value]) {
-			$head .= ';' . $key . '=' . $this->encodeParameter($value);
+			$head .= ';' . $key . '=' . $this->encodeParameter($key, $value);
 		}
 		return $head;
 	}
 
-	private function encodeParameter(string $value): string {
+	private function encodeParameter(string $key, string $value): string {
 		if (str_contains($value, '"')) {
 			throw ApiException::badRequest('vCard property parameters must not contain double quotes.');
 		}
-		return preg_match('/[:,;]/', $value) === 1 ? '"' . $value . '"' : $value;
+		if (isset(self::LIST_PARAMETERS[strtoupper($key)])) {
+			return implode(',', array_map($this->encodeParameterValue(...), $this->splitOutsideQuotes($value, ',')));
+		}
+		return $this->encodeParameterValue($value);
+	}
+
+	private function encodeParameterValue(string $value): string {
+		return preg_match('/[,:;]/', $value) === 1 ? '"' . $value . '"' : $value;
 	}
 
 	private function unquoteParameter(string $value): string {

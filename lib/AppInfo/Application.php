@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Bridgette\AppInfo;
 
+use OCA\Bridgette\Service\FileMutationGuardHook;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -23,5 +24,8 @@ final class Application extends App implements IBootstrap {
 	}
 
 	public function boot(IBootContext $context): void {
+		$context->injectFn(static function (FileMutationGuardHook $hook): void {
+			$hook->register();
+		});
 	}
 }

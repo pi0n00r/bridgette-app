@@ -48,6 +48,9 @@ abstract class ApiController extends Controller {
 			if ($authorization === '' && $appApiAuthorization === '') {
 				throw ApiException::forbidden('Mutating API requests require explicit API or AppAPI authentication.');
 			}
+			if (trim($this->request->getHeader('Cookie')) !== '') {
+				throw ApiException::forbidden('Mutating API requests do not accept browser session cookies.');
+			}
 			return $operation();
 		}, $successStatus);
 	}
