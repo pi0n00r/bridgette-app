@@ -14,7 +14,7 @@ Nextcloud data and concurrency semantics matters. Nextcloud Context Agent
 discovers these operations through OCS API Viewer and exposes them over its
 standard MCP endpoint. Bridgette itself does not run a second MCP service.
 ]]></description>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <licence>agpl</licence>
   <author mail="gary@bajaj.com">Gary Bajaj</author>
   <namespace>Bridgette</namespace>

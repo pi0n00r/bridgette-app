@@ -58,4 +58,16 @@ final class ExcludedTagGuard {
 			}
 		}
 	}
+
+	public function isVisible(Node $node, Folder $userFolder): bool {
+		try {
+			$this->assertVisible($node, $userFolder);
+			return true;
+		} catch (ApiException $exception) {
+			if ($exception->getHttpStatus() === 403) {
+				return false;
+			}
+			throw $exception;
+		}
+	}
 }

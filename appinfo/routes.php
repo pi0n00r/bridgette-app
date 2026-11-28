@@ -7,8 +7,13 @@ declare(strict_types=1);
 
 return [
 	'routes' => [
+		['name' => 'files#index', 'url' => '/api/v1/files', 'verb' => 'GET'],
+		['name' => 'files#search', 'url' => '/api/v1/files/search', 'verb' => 'GET'],
+		['name' => 'files#createDirectory', 'url' => '/api/v1/files/directory', 'verb' => 'POST'],
 		['name' => 'files#read', 'url' => '/api/v1/files/content', 'verb' => 'GET'],
 		['name' => 'files#write', 'url' => '/api/v1/files/content', 'verb' => 'PUT'],
+		['name' => 'deck#overview', 'url' => '/api/v1/deck/{boardId}', 'verb' => 'GET'],
+		['name' => 'deck#readCard', 'url' => '/api/v1/deck/{boardId}/stacks/{stackId}/cards/{cardId}', 'verb' => 'GET'],
 		['name' => 'contacts#addressBooks', 'url' => '/api/v1/contacts/addressbooks', 'verb' => 'GET'],
 		['name' => 'contacts#index', 'url' => '/api/v1/contacts', 'verb' => 'GET'],
 		['name' => 'contacts#read', 'url' => '/api/v1/contacts/{book}/{uri}', 'verb' => 'GET'],

@@ -96,6 +96,24 @@ def main() -> None:
 		read_back = call("GET", f"{api}/boards/{board_id}/stacks/{inbox['id']}/cards/{card_id}")
 		assert [label["id"] for label in read_back["labels"]] == [label_id]
 		assert [assignment["participant"]["uid"] for assignment in read_back["assignedUsers"]] == ["admin"]
+		bridgette = "/index.php/apps/bridgette/api/v1/deck"
+		overview = call(
+			"GET",
+			f"{bridgette}/{board_id}?status=done&label="
+			+ urllib.parse.quote(board["labels"][0]["title"])
+			+ "&assignedTo=admin&descriptionPreviewLength=8",
+		)
+		assert overview["board_id"] == board_id and overview["title"] == board["title"]
+		overview_stack = next(item for item in overview["stacks"] if item["id"] == inbox["id"])
+		summary = next(item for item in overview_stack["cards"] if item["id"] == card_id)
+		assert summary["descriptionPreview"] == "Edited b…"
+		assert summary["hasDescription"] is True
+		assert summary["assignedUsers"] == ["admin"]
+		assert summary["labels"] == [board["labels"][0]["title"]]
+		assert overview_stack["card_count"] == len(overview_stack["cards"])
+		exact = call("GET", f"{bridgette}/{board_id}/stacks/{inbox['id']}/cards/{card_id}")
+		assert exact["id"] == card_id and exact["stackId"] == inbox["id"]
+		assert exact["boardId"] == board_id and exact["ETag"]
 
 		comments = f"/ocs/v2.php/apps/deck/api/v1.0/cards/{card_id}/comments"
 		comment = call("POST", comments + "?format=json", {"message": "Parity comment"}, ocs=True)
@@ -115,6 +133,9 @@ def main() -> None:
 		assert any(item["id"] == card_id and item["stackId"] == done["id"] for item in moved)
 		archived = call("PUT", f"{api}/boards/{board_id}/stacks/{done['id']}/cards/{card_id}/archive")
 		assert archived["archived"] is True
+		archived_overview = call("GET", f"{bridgette}/{board_id}?status=archived")
+		archived_stack = next(item for item in archived_overview["stacks"] if item["id"] == done["id"])
+		assert [item["id"] for item in archived_stack["cards"]] == [card_id]
 		unarchived = call("PUT", f"{api}/boards/{board_id}/stacks/{done['id']}/cards/{card_id}/unarchive")
 		assert unarchived["archived"] is False
 

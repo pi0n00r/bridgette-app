@@ -32,6 +32,24 @@ final class FilesController extends ApiController {
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	public function index(string $path = ''): DataResponse {
+		return $this->respond(fn (): array => $this->files->listing($path));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function search(string $scope = '', ?string $namePattern = null, ?string $mimeType = null, int $limit = 250): DataResponse {
+		return $this->respond(fn (): array => $this->files->search($scope, $namePattern, $mimeType, $limit));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function createDirectory(string $path): DataResponse {
+		return $this->respondMutation(fn (): array => $this->files->createDirectory($path));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function write(string $path, string $contentBase64, ?string $etag = null, bool $create = false): DataResponse {
 		return $this->respondMutation(
 			fn (): array => $this->files->write($path, $contentBase64, $etag, $create),

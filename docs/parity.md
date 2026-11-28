@@ -6,6 +6,11 @@ same candidate release.
 ## Bridgette-owned behavior
 
 1. **Files**
+   - Directory listings return every visible direct child and are not capped
+     by Context Agent's tree-preview limit.
+   - Recursive search reports the exact visible match count and a bounded
+     result page.
+   - Directory creation is idempotent and inherits the excluded-parent guard.
    - Reads return exact bytes, a strong SHA-256 content ETag, size, MIME type,
      and SHA-256.
    - Existing writes require a fresh strong ETag and verify stored bytes.
@@ -28,15 +33,21 @@ same candidate release.
    - A supplied recurrence ID updates only that existing materialized VTODO
      override; all sibling overrides remain present.
    - Only current-user-owned calendars are exposed.
+4. **Deck reads**
+   - Board overview returns every stack and a compact card row for the selected
+     open, done, archived, or all partition.
+   - Archived cards are merged from Deck's archived endpoint rather than being
+     silently omitted from all.
+   - Label and assignee filters preserve Personal Edition behavior.
+   - Exact card reads verify board and stack identity and return the card ETag.
 
 ## Context Agent-owned behavior
 
 Context Agent remains responsible for MCP v2 transport, authentication,
-per-user execution, Assistant chat, action confirmation, and its curated Deck
-tools. Bridgette App does not duplicate them. The fresh-stack contract gate
-installs the Deck release for Nextcloud 34 and exercises board sharing, stack
-management, card create/edit/move/archive, labels, assignment, and comments
-through the same HTTP contracts Context Agent uses.
+per-user execution, Assistant chat, action confirmation, and general Deck
+mutation tools. Bridgette adds only the complete and ETag-sensitive Deck read
+contracts needed for Personal Edition retirement. The fresh-stack contract
+gate installs the Deck release for Nextcloud 34 and exercises both surfaces.
 
 ## Release acceptance
 
@@ -52,7 +63,7 @@ through the same HTTP contracts Context Agent uses.
 - SQLite, PostgreSQL, and an encryption-enabled SQLite installation pass the
   packaged-app integration workflow.
 - OCS API Viewer exposes Bridgette's default spec.
-- Context Agent detects Bridgette, an administrator enables it, and all 16 tools
+- Context Agent detects Bridgette, an administrator enables it, and all 21 tools
   execute as the signed-in user.
 - The Personal Edition regression corpus passes against the combined Context
   Agent plus Bridgette App stack.

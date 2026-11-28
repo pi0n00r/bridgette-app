@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Bridgette",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Curated, current-user Nextcloud operations with lossless data handling and ETag guards.",
     "license": {"name": "AGPL-3.0-or-later"}
   },
@@ -36,6 +36,40 @@
     {"bearer_auth": []}
   ],
   "paths": {
+    "/index.php/apps/bridgette/api/v1/files": {
+      "get": {
+        "operationId": "listFiles",
+        "summary": "List every visible direct child of a current-user folder without truncation.",
+        "parameters": [
+          {"name": "path", "in": "query", "required": false, "schema": {"type": "string", "default": ""}}
+        ],
+        "responses": {"200": {"description": "Complete directory listing"}, "403": {"description": "Excluded path"}, "404": {"description": "Missing folder"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/files/search": {
+      "get": {
+        "operationId": "searchFiles",
+        "summary": "Recursively search visible current-user files with an exact total and bounded result page.",
+        "parameters": [
+          {"name": "scope", "in": "query", "required": false, "schema": {"type": "string", "default": ""}},
+          {"name": "namePattern", "in": "query", "required": false, "schema": {"type": "string", "description": "SQL-LIKE pattern using % and _ wildcards."}},
+          {"name": "mimeType", "in": "query", "required": false, "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 250}}
+        ],
+        "responses": {"200": {"description": "Search results and exact total"}, "403": {"description": "Excluded scope"}, "404": {"description": "Missing scope"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/files/directory": {
+      "post": {
+        "operationId": "createDirectory",
+        "summary": "Idempotently create one current-user directory below a visible parent.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}}}}}
+        },
+        "responses": {"200": {"description": "Creation receipt with status_code 201 or 405"}, "403": {"description": "Excluded parent"}, "409": {"description": "Path conflict"}}
+      }
+    },
     "/index.php/apps/bridgette/api/v1/files/content": {
       "get": {
         "operationId": "readFile",
@@ -66,6 +100,32 @@
           }
         },
         "responses": {"200": {"description": "Verified replacement"}, "201": {"description": "Created file"}, "409": {"description": "Concurrent write or path conflict"}, "412": {"description": "Stale or missing ETag"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/deck/{boardId}": {
+      "get": {
+        "operationId": "deckBoardOverview",
+        "summary": "Read a complete compact Deck board snapshot, including archived cards when requested.",
+        "parameters": [
+          {"name": "boardId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["open", "done", "archived", "all"], "default": "open"}},
+          {"name": "label", "in": "query", "required": false, "schema": {"type": "string"}},
+          {"name": "assignedTo", "in": "query", "required": false, "schema": {"type": "string"}},
+          {"name": "descriptionPreviewLength", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 140}}
+        ],
+        "responses": {"200": {"description": "Board, stacks, and compact card rows"}, "404": {"description": "Missing or inaccessible board"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/deck/{boardId}/stacks/{stackId}/cards/{cardId}": {
+      "get": {
+        "operationId": "readDeckCard",
+        "summary": "Read one complete Deck card after verifying its board and stack identity.",
+        "parameters": [
+          {"name": "boardId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "stackId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "cardId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {"200": {"description": "Complete card with ETag"}, "404": {"description": "Missing card or identity mismatch"}}
       }
     },
     "/index.php/apps/bridgette/api/v1/contacts/addressbooks": {

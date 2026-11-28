@@ -160,4 +160,19 @@ test "$status" = 403
 grep -q 'excluded from agent access' /tmp/bridgette-excluded-"$suffix".json
 rm -f /tmp/bridgette-excluded-"$suffix".json
 
+curl --fail --silent --show-error \
+	-u "admin:$password" \
+	--get \
+	--data-urlencode 'path=Documents' \
+	"http://127.0.0.1:$port/index.php/apps/bridgette/api/v1/files" \
+	| jq -e 'all(.files[]; .path != "Documents/bridgette-integration.txt")' >/dev/null
+
+curl --fail --silent --show-error \
+	-u "admin:$password" \
+	--get \
+	--data-urlencode 'scope=Documents' \
+	--data-urlencode 'namePattern=bridgette-integration.txt' \
+	"http://127.0.0.1:$port/index.php/apps/bridgette/api/v1/files/search" \
+	| jq -e '.total_found == 0 and (.results | length) == 0' >/dev/null
+
 printf 'Nextcloud 34 integration passed (%s, encryption=%s)\n' "$database" "$encryption"
