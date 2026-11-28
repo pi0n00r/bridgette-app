@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Gary Bajaj
+  SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+  <id>bridgette</id>
+  <name>Bridgette</name>
+  <summary>High-fidelity Nextcloud operations for Assistant and MCP clients</summary>
+  <description><![CDATA[
+Bridgette adds a small, curated OpenAPI surface for operations where preserving
+Nextcloud data and concurrency semantics matters. Nextcloud Context Agent
+discovers these operations through OCS API Viewer and exposes them over its
+standard MCP endpoint. Bridgette itself does not run a second MCP service.
+]]></description>
+  <version>0.1.0</version>
+  <licence>agpl</licence>
+  <author mail="gary@bajaj.com">Gary Bajaj</author>
+  <namespace>Bridgette</namespace>
+  <category>tools</category>
+  <category>ai</category>
+  <website>https://github.com/pi0n00r/bridgette-app</website>
+  <bugs>https://github.com/pi0n00r/bridgette-app/issues</bugs>
+  <repository type="git">https://github.com/pi0n00r/bridgette-app.git</repository>
+  <dependencies>
+    <nextcloud min-version="34" max-version="34"/>
+  </dependencies>
+</info>

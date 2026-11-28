@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 Gary Bajaj
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Bridgette\Tests\Unit;
+
+use OCA\Bridgette\Exception\ApiException;
+use OCA\Bridgette\Service\VCardPatcher;
+use PHPUnit\Framework\TestCase;
+
+final class VCardPatcherTest extends TestCase {
+	private const CARD = "BEGIN:VCARD\r\n"
+		. "VERSION:3.0\r\n"
+		. "UID:contact-1\r\n"
+		. "FN:Kosta Barber\r\n"
+		. "TEL;TYPE=CELL:+14165550100\r\n"
+		. "PHOTO;ENCODING=b;TYPE=JPEG:abc\r\n def\r\n"
+		. "NOTE:This folded note stays exactly as it was before the edit and\r\n continues here\r\n"
+		. "X-BARBER-NAME:Kosta\r\n"
+		. "END:VCARD\r\n";
+
+	public function testNoopIsByteExact(): void {
+		self::assertSame(self::CARD, (new VCardPatcher())->patch(self::CARD, [], [], []));
+	}
+
+	public function testBlankPhysicalLineIsPreserved(): void {
+		$card = str_replace("X-BARBER-NAME:Kosta\r\n", "X-BARBER-NAME:Kosta\r\n\r\n", self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['FN' => 'Kosta'], [], []);
+
+		self::assertStringContainsString("X-BARBER-NAME:Kosta\r\n\r\nEND:VCARD", $updated);
+	}
+
+	public function testChangingCellPreservesPhotoNoteAndExtensionBytes(): void {
+		$updated = (new VCardPatcher())->patch(self::CARD, ['TEL;TYPE=CELL' => '+14165550200'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=CELL:+14165550200\r\n", $updated);
+		self::assertStringContainsString("PHOTO;ENCODING=b;TYPE=JPEG:abc\r\n def\r\n", $updated);
+		self::assertStringContainsString("NOTE:This folded note stays exactly as it was before the edit and\r\n continues here\r\n", $updated);
+		self::assertStringContainsString("X-BARBER-NAME:Kosta\r\n", $updated);
+	}
+
+	public function testAddAndRemoveDoNotRewriteOtherLines(): void {
+		$updated = (new VCardPatcher())->patch(
+			self::CARD,
+			[],
+			['X-BARBER-NAME'],
+			[['name' => 'EMAIL', 'value' => 'kosta@example.test', 'params' => ['TYPE' => 'WORK']]],
+		);
+
+		self::assertStringNotContainsString('X-BARBER-NAME', $updated);
+		self::assertStringContainsString("EMAIL;TYPE=WORK:kosta@example.test\r\nEND:VCARD", $updated);
+		self::assertStringContainsString("PHOTO;ENCODING=b;TYPE=JPEG:abc\r\n def\r\n", $updated);
+	}
+
+	public function testRejectsRawLineBreaksInPatchValuesAndParameters(): void {
+		$patcher = new VCardPatcher();
+		$operations = [
+			fn () => $patcher->patch(self::CARD, ['FN' => "Gary\r\nX-INJECTED:true"], [], []),
+			fn () => $patcher->patch(self::CARD, [], [], [['name' => 'EMAIL', 'value' => "a@example.test\nX-INJECTED:true"]]),
+			fn () => $patcher->patch(self::CARD, [], [], [[
+				'name' => 'EMAIL',
+				'value' => 'a@example.test',
+				'params' => ['TYPE' => "HOME\r\nX:1"],
+			]]),
+		];
+
+		foreach ($operations as $operation) {
+			try {
+				$operation();
+				self::fail('Expected a bad-request exception.');
+			} catch (ApiException $exception) {
+				self::assertSame(400, $exception->getHttpStatus());
+			}
+		}
+	}
+}

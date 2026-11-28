@@ -1,0 +1,237 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Bridgette",
+    "version": "0.1.0",
+    "description": "Curated, current-user Nextcloud operations with lossless data handling and ETag guards.",
+    "license": {"name": "AGPL-3.0-or-later"}
+  },
+  "components": {
+    "securitySchemes": {
+      "basic_auth": {"type": "http", "scheme": "basic"},
+      "bearer_auth": {"type": "http", "scheme": "bearer"}
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error", "message"],
+        "properties": {
+          "error": {"type": "string"},
+          "message": {"type": "string"}
+        }
+      },
+      "VCardProperty": {
+        "type": "object",
+        "required": ["name", "value"],
+        "properties": {
+          "name": {"type": "string"},
+          "value": {"type": "string"},
+          "params": {"type": "object", "additionalProperties": {"type": "string"}}
+        }
+      }
+    }
+  },
+  "security": [
+    {"basic_auth": []},
+    {"bearer_auth": []}
+  ],
+  "paths": {
+    "/index.php/apps/bridgette/api/v1/files/content": {
+      "get": {
+        "operationId": "readFile",
+        "summary": "Read one current-user file with content, strong ETag, and SHA-256.",
+        "parameters": [
+          {"name": "path", "in": "query", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "File content"}, "403": {"description": "Excluded path"}, "404": {"description": "Missing file"}}
+      },
+      "put": {
+        "operationId": "writeFile",
+        "summary": "Create or replace one current-user file; replacing requires its fresh strong ETag.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["path", "contentBase64"],
+                "properties": {
+                  "path": {"type": "string"},
+                  "contentBase64": {"type": "string", "description": "Exact file bytes encoded as base64."},
+                  "etag": {"type": "string", "description": "Required for replacement and obtained from readFile."},
+                  "create": {"type": "boolean", "default": false}
+                }
+              }
+            }
+          }
+        },
+        "responses": {"200": {"description": "Verified file"}, "412": {"description": "Stale or missing ETag"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/contacts/addressbooks": {
+      "get": {
+        "operationId": "listAddressBooks",
+        "summary": "List address books owned by the current user.",
+        "responses": {"200": {"description": "Owned address books"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/contacts": {
+      "get": {
+        "operationId": "listContacts",
+        "summary": "List or search contacts in an owned address book without returning photo payloads.",
+        "parameters": [
+          {"name": "book", "in": "query", "required": true, "schema": {"type": "string"}},
+          {"name": "query", "in": "query", "required": false, "schema": {"type": "string", "default": ""}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 100}},
+          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 0, "default": 0}}
+        ],
+        "responses": {"200": {"description": "Contact summaries"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/contacts/{book}/{uri}": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "uri", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "readContact",
+        "summary": "Read one contact with exact vCard bytes, strong ETag, and SHA-256.",
+        "responses": {"200": {"description": "Exact contact"}, "404": {"description": "Missing contact"}}
+      },
+      "post": {
+        "operationId": "createContact",
+        "summary": "Create one contact from exact vCard bytes in an owned address book.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["vcardBase64"], "properties": {"vcardBase64": {"type": "string"}}}}}
+        },
+        "responses": {"201": {"description": "Created contact"}, "409": {"description": "URI conflict"}}
+      },
+      "put": {
+        "operationId": "replaceContact",
+        "summary": "Replace a contact from exact vCard bytes after a strong ETag check.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["vcardBase64", "etag"], "properties": {"vcardBase64": {"type": "string"}, "etag": {"type": "string"}}}}}
+        },
+        "responses": {"200": {"description": "Verified contact"}, "412": {"description": "Stale ETag"}}
+      },
+      "patch": {
+        "operationId": "patchContact",
+        "summary": "Patch selected vCard properties while preserving every untouched line byte-for-byte.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etag"],
+                "properties": {
+                  "etag": {"type": "string"},
+                  "set": {"type": "object", "additionalProperties": {"type": "string"}},
+                  "remove": {"type": "array", "items": {"type": "string"}},
+                  "add": {"type": "array", "items": {"$ref": "#/components/schemas/VCardProperty"}}
+                }
+              }
+            }
+          }
+        },
+        "responses": {"200": {"description": "Verified lossless patch"}, "412": {"description": "Stale ETag"}}
+      },
+      "delete": {
+        "operationId": "deleteContact",
+        "summary": "Delete one contact after a strong ETag check.",
+        "parameters": [
+          {"name": "etag", "in": "query", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "Deletion receipt"}, "412": {"description": "Stale ETag"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/calendars": {
+      "get": {
+        "operationId": "listCalendars",
+        "summary": "List calendars owned by the current user.",
+        "responses": {"200": {"description": "Owned calendars"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/calendars/{calendar}/objects": {
+      "parameters": [
+        {"name": "calendar", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "listCalendarObjects",
+        "summary": "List event or task summaries in an owned calendar, including recurrence override counts.",
+        "parameters": [
+          {"name": "component", "in": "query", "required": false, "schema": {"type": "string", "enum": ["", "vevent", "vtodo"], "default": ""}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 100}},
+          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 0, "default": 0}}
+        ],
+        "responses": {"200": {"description": "Calendar object summaries"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/calendars/{calendar}/objects/{uri}": {
+      "parameters": [
+        {"name": "calendar", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "uri", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "readCalendarObject",
+        "summary": "Read one event or task with exact iCalendar bytes, strong ETag, and SHA-256.",
+        "responses": {"200": {"description": "Exact calendar object"}}
+      },
+      "post": {
+        "operationId": "createCalendarObject",
+        "summary": "Create one VEVENT or VTODO resource in an owned calendar.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["icalendarBase64"], "properties": {"icalendarBase64": {"type": "string"}}}}}
+        },
+        "responses": {"201": {"description": "Created calendar object"}, "409": {"description": "UID or URI conflict"}}
+      },
+      "put": {
+        "operationId": "replaceCalendarObject",
+        "summary": "Replace one VEVENT or VTODO resource after a strong ETag check.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["icalendarBase64", "etag"], "properties": {"icalendarBase64": {"type": "string"}, "etag": {"type": "string"}}}}}
+        },
+        "responses": {"200": {"description": "Verified calendar object"}, "412": {"description": "Stale ETag"}}
+      },
+      "delete": {
+        "operationId": "deleteCalendarObject",
+        "summary": "Delete one event or task after a strong ETag check.",
+        "parameters": [
+          {"name": "etag", "in": "query", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "Deletion receipt"}, "412": {"description": "Stale ETag"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/calendars/{calendar}/objects/{uri}/complete-todo": {
+      "parameters": [
+        {"name": "calendar", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "uri", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "post": {
+        "operationId": "completeTodo",
+        "summary": "Complete a master or materialized VTODO occurrence by writing STATUS, PERCENT-COMPLETE, and COMPLETED together.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["etag"],
+                "properties": {
+                  "etag": {"type": "string"},
+                  "recurrenceId": {"type": "string", "description": "Exact RECURRENCE-ID value for an existing materialized occurrence."},
+                  "completed": {"type": "string", "format": "date-time", "description": "Optional completion instant; defaults to current UTC time."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {"200": {"description": "Verified completion"}, "404": {"description": "VTODO occurrence not found"}, "412": {"description": "Stale ETag"}}
+      }
+    }
+  }
+}

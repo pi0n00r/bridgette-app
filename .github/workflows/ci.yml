@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          coverage: none
+      - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
+      - run: composer lint
+      - run: composer test
+
+  nextcloud-34:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build reproducible package
+        run: |
+          archive=$(scripts/build-release.sh)
+          first=$(sha256sum "$archive")
+          rm -rf build
+          archive=$(scripts/build-release.sh)
+          test "$first" = "$(sha256sum "$archive")"
+          mkdir -p /tmp/bridgette-package
+          tar -xzf "$archive" -C /tmp/bridgette-package
+      - name: Test packaged app on Nextcloud 34
+        env:
+          BRIDGETTE_APP_ROOT: /tmp/bridgette-package/bridgette
+        run: tests/integration/run-nextcloud34.sh
