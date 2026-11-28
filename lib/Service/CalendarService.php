@@ -19,6 +19,7 @@ final class CalendarService {
 		private readonly NameGuard $nameGuard,
 		private readonly EtagGuard $etagGuard,
 		private readonly TodoCompleter $todoCompleter,
+		private readonly DavMutationGuard $mutationGuard,
 	) {
 	}
 
@@ -26,10 +27,7 @@ final class CalendarService {
 	public function index(): array {
 		$principal = $this->currentUser->principal();
 		$result = [];
-		foreach ($this->backend->getCalendarsForUser($principal) as $calendar) {
-			if (($calendar['principaluri'] ?? null) !== $principal) {
-				continue;
-			}
+		foreach ($this->backend->getUsersOwnCalendars($principal) as $calendar) {
 			$result[] = [
 				'uri' => $calendar['uri'],
 				'display_name' => (string)($calendar['{DAV:}displayname'] ?? $calendar['uri']),
@@ -81,11 +79,13 @@ final class CalendarService {
 	public function create(string $calendar, string $uri, string $icalendarBase64): array {
 		$calendarData = $this->ownedCalendar($calendar);
 		$uri = $this->nameGuard->objectName($uri, 'calendar object URI');
-		if ($this->backend->getCalendarObject($calendarData['id'], $uri) !== null) {
-			throw ApiException::conflict('A calendar object with this URI already exists.');
-		}
 		$data = $this->decodeAndValidate($icalendarBase64);
-		$this->backend->createCalendarObject($calendarData['id'], $uri, $data);
+		$this->mutationGuard->calendar($calendarData['id'], $uri, function () use ($calendarData, $uri, $data): void {
+			if ($this->backend->getCalendarObject($calendarData['id'], $uri) !== null) {
+				throw ApiException::conflict('A calendar object with this URI already exists.');
+			}
+			$this->backend->createCalendarObject($calendarData['id'], $uri, $data);
+		});
 		return $this->verifiedResult($calendarData['uri'], $uri, $data);
 	}
 
@@ -93,10 +93,12 @@ final class CalendarService {
 	public function replace(string $calendar, string $uri, string $icalendarBase64, string $etag): array {
 		$calendarData = $this->ownedCalendar($calendar);
 		$uri = $this->nameGuard->objectName($uri, 'calendar object URI');
-		$current = $this->requiredObject($calendarData['id'], $uri);
-		$this->etagGuard->assertMatches($etag, $current['etag']);
 		$data = $this->decodeAndValidate($icalendarBase64);
-		$this->backend->updateCalendarObject($calendarData['id'], $uri, $data);
+		$this->mutationGuard->calendar($calendarData['id'], $uri, function () use ($calendarData, $uri, $data, $etag): void {
+			$current = $this->requiredObject($calendarData['id'], $uri);
+			$this->etagGuard->assertMatches($etag, $current['etag']);
+			$this->backend->updateCalendarObject($calendarData['id'], $uri, $data);
+		});
 		return $this->verifiedResult($calendarData['uri'], $uri, $data);
 	}
 
@@ -104,10 +106,13 @@ final class CalendarService {
 	public function completeTodo(string $calendar, string $uri, string $etag, ?string $recurrenceId = null, ?string $completed = null): array {
 		$calendarData = $this->ownedCalendar($calendar);
 		$uri = $this->nameGuard->objectName($uri, 'calendar object URI');
-		$current = $this->requiredObject($calendarData['id'], $uri);
-		$this->etagGuard->assertMatches($etag, $current['etag']);
-		$completion = $this->todoCompleter->complete($current['calendardata'], $recurrenceId, $completed);
-		$this->backend->updateCalendarObject($calendarData['id'], $uri, $completion['data']);
+		$completion = $this->mutationGuard->calendar($calendarData['id'], $uri, function () use ($calendarData, $uri, $etag, $recurrenceId, $completed): array {
+			$current = $this->requiredObject($calendarData['id'], $uri);
+			$this->etagGuard->assertMatches($etag, $current['etag']);
+			$completion = $this->todoCompleter->complete($current['calendardata'], $recurrenceId, $completed);
+			$this->backend->updateCalendarObject($calendarData['id'], $uri, $completion['data']);
+			return $completion;
+		});
 		$result = $this->read($calendarData['uri'], $uri);
 		$result['completion'] = [
 			'status' => 'COMPLETED',
@@ -122,9 +127,11 @@ final class CalendarService {
 	public function delete(string $calendar, string $uri, string $etag): array {
 		$calendarData = $this->ownedCalendar($calendar);
 		$uri = $this->nameGuard->objectName($uri, 'calendar object URI');
-		$current = $this->requiredObject($calendarData['id'], $uri);
-		$this->etagGuard->assertMatches($etag, $current['etag']);
-		$this->backend->deleteCalendarObject($calendarData['id'], $uri);
+		$this->mutationGuard->calendar($calendarData['id'], $uri, function () use ($calendarData, $uri, $etag): void {
+			$current = $this->requiredObject($calendarData['id'], $uri);
+			$this->etagGuard->assertMatches($etag, $current['etag']);
+			$this->backend->deleteCalendarObject($calendarData['id'], $uri);
+		});
 		return ['deleted' => true, 'calendar' => $calendarData['uri'], 'uri' => $uri];
 	}
 
@@ -132,8 +139,8 @@ final class CalendarService {
 	private function ownedCalendar(string $uri): array {
 		$uri = $this->nameGuard->objectName($uri, 'calendar URI');
 		$principal = $this->currentUser->principal();
-		foreach ($this->backend->getCalendarsForUser($principal) as $calendar) {
-			if (($calendar['uri'] ?? null) === $uri && ($calendar['principaluri'] ?? null) === $principal) {
+		foreach ($this->backend->getUsersOwnCalendars($principal) as $calendar) {
+			if (($calendar['uri'] ?? null) === $uri) {
 				return $calendar;
 			}
 		}

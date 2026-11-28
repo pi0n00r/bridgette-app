@@ -76,4 +76,21 @@ final class VCardPatcherTest extends TestCase {
 			}
 		}
 	}
+
+	public function testQuotedParameterDelimitersArePreservedAndMatched(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE="CELL";X-LABEL="Desk:west;phone":', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;TYPE=CELL' => '+14165550300'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=\"CELL\";X-LABEL=\"Desk:west;phone\":+14165550300\r\n", $updated);
+	}
+
+	public function testAddedDelimiterParameterIsQuoted(): void {
+		$updated = (new VCardPatcher())->patch(self::CARD, [], [], [[
+			'name' => 'EMAIL',
+			'value' => 'gary@example.test',
+			'params' => ['X-LABEL' => 'Desk:west'],
+		]]);
+
+		self::assertStringContainsString("EMAIL;X-LABEL=\"Desk:west\":gary@example.test\r\n", $updated);
+	}
 }

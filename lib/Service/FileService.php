@@ -11,6 +11,8 @@ use OCA\Bridgette\Exception\ApiException;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 
 final class FileService {
 	private const MAX_CONTENT_BYTES = 67108864;
@@ -19,8 +21,8 @@ final class FileService {
 		private readonly CurrentUser $currentUser,
 		private readonly IRootFolder $rootFolder,
 		private readonly NameGuard $nameGuard,
-		private readonly EtagGuard $etagGuard,
 		private readonly ExcludedTagGuard $excludedTagGuard,
+		private readonly WebDavFileWriter $writer,
 	) {
 	}
 
@@ -36,8 +38,21 @@ final class FileService {
 			throw ApiException::badRequest('The path does not identify a file.');
 		}
 		$this->excludedTagGuard->assertVisible($node, $userFolder);
-		$content = $node->getContent();
-		return $this->fileResult($path, $node, $content);
+		try {
+			$node->lock(ILockingProvider::LOCK_SHARED);
+		} catch (LockedException) {
+			throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
+		}
+		try {
+			$fresh = $userFolder->get($path);
+			if (!$fresh instanceof File) {
+				throw ApiException::badRequest('The path does not identify a file.');
+			}
+			$content = $fresh->getContent();
+			return $this->fileResult($path, $fresh, $content);
+		} finally {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
+		}
 	}
 
 	/** @return array<string, mixed> */
@@ -64,8 +79,6 @@ final class FileService {
 			if ($etag === null) {
 				throw ApiException::precondition('An ETag from a fresh read is required to replace a file.');
 			}
-			$this->etagGuard->assertMatches($etag, $node->getEtag());
-			$node->putContent($content);
 		} else {
 			if (!$create) {
 				throw ApiException::notFound('The file does not exist; set create=true to create it.');
@@ -80,18 +93,50 @@ final class FileService {
 				throw ApiException::badRequest('The parent path is not a folder.');
 			}
 			$this->excludedTagGuard->assertVisible($parent, $userFolder);
-			$node = $parent->newFile(basename($path), $content);
 		}
 
-		$stored = $node->getContent();
-		if (!hash_equals(hash('sha256', $content), hash('sha256', $stored))) {
-			throw new \RuntimeException('File verification failed after write.');
-		}
-		return $this->fileResult($path, $node, $stored);
+		$writtenEtag = $this->writer->put($path, $content, $etag, $create);
+		return $this->snapshotAfterWrite($path, $content, $writtenEtag);
 	}
 
 	private function userFolder(): Folder {
 		return $this->rootFolder->getUserFolder($this->currentUser->id());
+	}
+
+	/** @return array<string, mixed> */
+	private function snapshotAfterWrite(string $path, string $expectedContent, ?string $writtenEtag): array {
+		$userFolder = $this->userFolder();
+		if (!$userFolder->nodeExists($path)) {
+			throw ApiException::conflict('The file changed immediately after the write; read it again before retrying.');
+		}
+		$node = $userFolder->get($path);
+		if (!$node instanceof File) {
+			throw ApiException::conflict('The path changed immediately after the write; read it again before retrying.');
+		}
+
+		try {
+			$node->lock(ILockingProvider::LOCK_SHARED);
+		} catch (LockedException) {
+			throw ApiException::conflict('The file changed concurrently; read it again before retrying.');
+		}
+		try {
+			$fresh = $userFolder->get($path);
+			if (!$fresh instanceof File) {
+				throw ApiException::conflict('The path changed immediately after the write; read it again before retrying.');
+			}
+			if ($writtenEtag !== null && !hash_equals($writtenEtag, $fresh->getEtag())) {
+				throw ApiException::conflict('The file changed immediately after the write; read it again before retrying.');
+			}
+			$content = $fresh->getContent();
+			$result = $this->fileResult($path, $fresh, $content);
+		} finally {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
+		}
+
+		if (!hash_equals(hash('sha256', $expectedContent), (string)$result['sha256'])) {
+			throw ApiException::conflict('The file changed immediately after the write; read it again before retrying.');
+		}
+		return $result;
 	}
 
 	/** @return array<string, mixed> */

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 - 2026-11-28
+
+- Require explicit API or AppAPI authentication for every mutating operation.
+- Make file creation and replacement conditional through Nextcloud WebDAV,
+  and return a coherent locked snapshot after reads and writes.
+- Serialize CardDAV and CalDAV ETag checks with their mutations across
+  Nextcloud's supported database backends.
+- Restrict contacts and calendars to collections owned by the current user.
+- Preserve exact file-name whitespace and quoted vCard parameters.
+- Expand the Nextcloud 34 package gate with large-file, stale-ETag, Deck,
+  application-code-checker, and failure-diagnostic coverage.
+
 ## 0.1.0 - 2026-11-28
 
 - Add a Nextcloud-native OpenAPI app for Context Agent discovery.

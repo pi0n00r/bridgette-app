@@ -45,24 +45,24 @@ final class CalendarsController extends ApiController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function create(string $calendar, string $uri, string $icalendarBase64): DataResponse {
-		return $this->respond(fn (): array => $this->calendars->create($calendar, $uri, $icalendarBase64), 201);
+		return $this->respondMutation(fn (): array => $this->calendars->create($calendar, $uri, $icalendarBase64), 201);
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function replace(string $calendar, string $uri, string $icalendarBase64, string $etag): DataResponse {
-		return $this->respond(fn (): array => $this->calendars->replace($calendar, $uri, $icalendarBase64, $etag));
+		return $this->respondMutation(fn (): array => $this->calendars->replace($calendar, $uri, $icalendarBase64, $etag));
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function delete(string $calendar, string $uri, string $etag): DataResponse {
-		return $this->respond(fn (): array => $this->calendars->delete($calendar, $uri, $etag));
+		return $this->respondMutation(fn (): array => $this->calendars->delete($calendar, $uri, $etag));
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function completeTodo(string $calendar, string $uri, string $etag, ?string $recurrenceId = null, ?string $completed = null): DataResponse {
-		return $this->respond(fn (): array => $this->calendars->completeTodo($calendar, $uri, $etag, $recurrenceId, $completed));
+		return $this->respondMutation(fn (): array => $this->calendars->completeTodo($calendar, $uri, $etag, $recurrenceId, $completed));
 	}
 }

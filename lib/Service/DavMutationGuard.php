@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 Gary Bajaj
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Bridgette\Service;
+
+use OCA\Bridgette\Exception\ApiException;
+use OCP\DB\Exception as DatabaseException;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+
+final class DavMutationGuard {
+	public function __construct(private readonly IDBConnection $db) {
+	}
+
+	/** @template T @param callable(): T $operation @return T */
+	public function contact(int|string $addressBookId, string $uri, callable $operation): mixed {
+		return $this->withRowLock('cards', 'addressbookid', $addressBookId, $uri, $operation);
+	}
+
+	/** @template T @param callable(): T $operation @return T */
+	public function calendar(int|string $calendarId, string $uri, callable $operation): mixed {
+		return $this->withRowLock('calendarobjects', 'calendarid', $calendarId, $uri, $operation, 'calendartype', 0);
+	}
+
+	/**
+	 * The DAV backends use the same database connection and nested transactions.
+	 * Locking the object row makes the fresh ETag check and backend mutation one
+	 * serial operation with respect to ordinary CardDAV and CalDAV writers.
+	 *
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
+	private function withRowLock(
+		string $table,
+		string $collectionColumn,
+		int|string $collectionId,
+		string $uri,
+		callable $operation,
+		?string $typeColumn = null,
+		?int $typeValue = null,
+	): mixed {
+		$this->db->beginTransaction();
+		try {
+			$query = $this->db->getQueryBuilder();
+			$query->select('id')
+				->from($table)
+				->where($query->expr()->eq(
+					$collectionColumn,
+					$query->createNamedParameter($collectionId, IQueryBuilder::PARAM_INT),
+				))
+				->andWhere($query->expr()->eq(
+					'uri',
+					$query->createNamedParameter($uri, IQueryBuilder::PARAM_STR),
+				));
+			if ($typeColumn !== null && $typeValue !== null) {
+				$query->andWhere($query->expr()->eq(
+					$typeColumn,
+					$query->createNamedParameter($typeValue, IQueryBuilder::PARAM_INT),
+				));
+			}
+			// SQLite has no SELECT ... FOR UPDATE. Its transaction snapshot and
+			// single-writer lock still prevent a stale read from becoming a lost
+			// update: a competing committed write makes this transaction's write
+			// fail rather than silently overwrite it.
+			if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				$query->forUpdate();
+			}
+			$result = $query->executeQuery();
+			$result->fetchOne();
+			$result->closeCursor();
+
+			$value = $operation();
+			$this->db->commit();
+			return $value;
+		} catch (\Throwable $exception) {
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
+			if ($exception instanceof DatabaseException && in_array($exception->getReason(), [
+				DatabaseException::REASON_UNIQUE_CONSTRAINT_VIOLATION,
+				DatabaseException::REASON_DEADLOCK,
+				DatabaseException::REASON_LOCK_WAIT_TIMEOUT,
+			], true)) {
+				throw ApiException::conflict('The DAV object changed concurrently; read it again before retrying.');
+			}
+			throw $exception;
+		}
+	}
+}

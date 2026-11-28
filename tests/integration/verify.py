@@ -14,21 +14,33 @@ import urllib.request
 BASE = os.environ["BRIDGETTE_TEST_URL"].rstrip("/")
 PASSWORD = os.environ["BRIDGETTE_TEST_PASSWORD"]
 AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
+HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
 
 
 def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False):
 	data = None if body is None else json.dumps(body).encode()
 	headers = {"Authorization": "Basic " + AUTH, "Content-Type": "application/json"}
-	if ocs:
+	if HOST:
+		headers["Host"] = HOST
+	if ocs or method in {"POST", "PUT", "PATCH", "DELETE"}:
 		headers["OCS-APIRequest"] = "true"
 	request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
 	try:
 		with urllib.request.urlopen(request) as response:
 			status = response.status
-			payload = json.load(response)
+			raw = response.read()
+			content_type = response.headers.get_content_type()
 	except urllib.error.HTTPError as exception:
 		status = exception.code
-		payload = json.load(exception)
+		raw = exception.read()
+		content_type = exception.headers.get_content_type()
+	try:
+		payload = json.loads(raw)
+	except (UnicodeDecodeError, json.JSONDecodeError):
+		payload = {
+			"content_type": content_type,
+			"body": raw[:4096].decode("utf-8", errors="replace"),
+		}
 	assert status == expected, (method, path, status, payload)
 	return payload
 
@@ -41,7 +53,7 @@ def main() -> None:
 		"id": "bridgette",
 		"specs": ["bridgette"],
 		"name": "Bridgette",
-		"version": "0.1.0",
+		"version": "0.2.0",
 		"always_enabled": False,
 	}]
 	spec = call("GET", "/index.php/apps/ocs_api_viewer/apps/bridgette", ocs=True)
@@ -63,7 +75,7 @@ def main() -> None:
 		"path": "Documents/bridgette-integration.txt",
 		"contentBase64": base64.b64encode(content).decode(),
 		"create": True,
-	})
+	}, 201)
 	assert base64.b64decode(created["content_base64"]) == content
 	read_back = call("GET", api + "/files/content?path=Documents%2Fbridgette-integration.txt")
 	assert read_back["sha256"] == created["sha256"]

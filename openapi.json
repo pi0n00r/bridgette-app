@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Bridgette",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Curated, current-user Nextcloud operations with lossless data handling and ETag guards.",
     "license": {"name": "AGPL-3.0-or-later"}
   },
@@ -65,7 +65,7 @@
             }
           }
         },
-        "responses": {"200": {"description": "Verified file"}, "412": {"description": "Stale or missing ETag"}}
+        "responses": {"200": {"description": "Verified replacement"}, "201": {"description": "Created file"}, "409": {"description": "Concurrent write or path conflict"}, "412": {"description": "Stale or missing ETag"}}
       }
     },
     "/index.php/apps/bridgette/api/v1/contacts/addressbooks": {

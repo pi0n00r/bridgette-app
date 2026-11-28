@@ -43,8 +43,8 @@ composer lint
 composer test
 ```
 
-The Docker integration harness is documented in
-[`docs/parity.md`](docs/parity.md). Passing unit tests is not sufficient to
+The Docker integration harness is documented in the
+[Personal Edition parity gate](https://github.com/pi0n00r/bridgette-app/blob/main/docs/parity.md). Passing unit tests is not sufficient to
 retire Bridgette Personal Edition; the Nextcloud 34 and Context Agent parity
 gates must pass as well. The harness also validates Context Agent's retained
 Deck contract so Bridgette does not need to carry a second Deck implementation.

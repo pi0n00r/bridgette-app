@@ -3,27 +3,40 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-app_root=${BRIDGETTE_APP_ROOT:-$repo}
+app_root=$(cd "${BRIDGETTE_APP_ROOT:-$repo}" && pwd)
 image=${NEXTCLOUD_IMAGE:-nextcloud:34-apache}
 suffix="$$-${RANDOM}"
 container="bridgette-nc34-$suffix"
 volume="bridgette-nc34-$suffix"
+network="bridgette-nc34-$suffix"
 password=$(openssl rand -hex 18)
 viewer_commit=e4e46e9233b3e2e840bd01e7b645fac3cf9523fa
 viewer_tmp=''
 
 cleanup() {
+	status=$?
+	if [[ "$status" -ne 0 ]] && docker inspect "$container" >/dev/null 2>&1; then
+		printf '\n--- Nextcloud integration failure diagnostics ---\n' >&2
+		docker exec "$container" sh -c \
+			'test ! -f /var/www/html/data/nextcloud.log || tail -n 80 /var/www/html/data/nextcloud.log | cut -c1-4096' >&2 || true
+		docker logs --tail 80 "$container" >&2 || true
+	fi
 	docker rm -f "$container" >/dev/null 2>&1 || true
 	docker volume rm "$volume" >/dev/null 2>&1 || true
+	docker network rm "$network" >/dev/null 2>&1 || true
 	if [[ -n "$viewer_tmp" && "$viewer_tmp" == /tmp/bridgette-ocs-viewer.* ]]; then
 		find "$viewer_tmp" -depth -delete >/dev/null 2>&1 || true
 	fi
+	return "$status"
 }
 trap cleanup EXIT
 
 docker pull "$image" >/dev/null
 docker volume create "$volume" >/dev/null
+docker network create "$network" >/dev/null
 docker run -d --name "$container" \
+	--network "$network" \
+	--network-alias nextcloud.test \
 	-p 127.0.0.1::80 \
 	-v "$volume:/var/www/html" \
 	-v "$app_root:/var/www/html/custom_apps/bridgette:ro" \
@@ -39,6 +52,10 @@ done
 
 docker exec -u www-data "$container" php occ maintenance:install \
 	--database sqlite --admin-user admin --admin-pass "$password"
+docker exec -u www-data "$container" php occ config:system:set appcodechecker \
+	--type=boolean --value=true >/dev/null
+docker exec -u www-data "$container" php occ config:system:set trusted_domains 1 \
+	--value=nextcloud.test >/dev/null
 docker exec "$container" php -r '
 	$document = new DOMDocument();
 	if (!$document->load("/var/www/html/custom_apps/bridgette/appinfo/info.xml")
@@ -67,10 +84,12 @@ docker exec -u www-data "$container" php occ app:enable ocs_api_viewer >/dev/nul
 port=$(docker port "$container" 80/tcp | sed -E 's/.*:([0-9]+)$/\1/')
 BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \
+BRIDGETTE_TEST_HOST="nextcloud.test" \
 	python3 "$repo/tests/integration/verify.py"
 BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \
 BRIDGETTE_TEST_DECK_VERSION="$deck_version" \
+	BRIDGETTE_TEST_HOST="nextcloud.test" \
 	python3 "$repo/tests/integration/verify_deck.py"
 
 docker exec -u www-data "$container" php occ tag:add mcp-exclude invisible >/dev/null

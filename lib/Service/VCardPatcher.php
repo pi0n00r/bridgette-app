@@ -79,6 +79,7 @@ final class VCardPatcher {
 			$newLine = [
 				'name' => $name,
 				'params' => $params,
+				'head' => $this->renderHead($name, $params),
 				'value' => $property['value'],
 				'original' => '',
 				'modified' => true,
@@ -103,17 +104,13 @@ final class VCardPatcher {
 				$out .= $line['original'];
 				continue;
 			}
-			$head = $line['name'];
-			foreach ($line['params'] as [$key, $value]) {
-				$head .= ';' . $key . '=' . $value;
-			}
-			$out .= $this->fold($head . ':' . $line['value'], $ending);
+			$out .= $this->fold($line['head'] . ':' . $line['value'], $ending);
 		}
 		$this->validate($out);
 		return $out;
 	}
 
-	/** @return list<array{name:string,params:list<array{string,string}>,value:string,original:string,modified:bool,removed:bool}> */
+	/** @return list<array{name:string,params:list<array{string,string}>,head:string,value:string,original:string,modified:bool,removed:bool}> */
 	private function parse(string $raw): array {
 		$parts = preg_split('/(\r\n|\n)/', $raw, -1, PREG_SPLIT_DELIM_CAPTURE);
 		$physical = [];
@@ -144,13 +141,13 @@ final class VCardPatcher {
 
 		$result = [];
 		foreach ($logical as $item) {
-			$colon = strpos($item['unfolded'], ':');
+			$colon = $this->findDelimiter($item['unfolded'], ':');
 			if ($colon === false) {
 				throw ApiException::badRequest('Malformed vCard property line.');
 			}
 			$head = substr($item['unfolded'], 0, $colon);
 			$value = substr($item['unfolded'], $colon + 1);
-			$chunks = explode(';', $head);
+			$chunks = $this->splitOutsideQuotes($head, ';');
 			$name = strtoupper((string)array_shift($chunks));
 			$params = [];
 			foreach ($chunks as $chunk) {
@@ -160,6 +157,7 @@ final class VCardPatcher {
 			$result[] = [
 				'name' => $name,
 				'params' => $params,
+				'head' => $head,
 				'value' => $value,
 				'original' => $item['original'],
 				'modified' => false,
@@ -179,7 +177,8 @@ final class VCardPatcher {
 			[$wantedKey, $wantedValue] = array_pad(explode('=', $wanted, 2), 2, '');
 			$matched = false;
 			foreach ($line['params'] as [$key, $value]) {
-				if (strtoupper($key) === $wantedKey && in_array($wantedValue, array_map('strtoupper', explode(',', $value)), true)) {
+				$values = $this->splitOutsideQuotes($this->unquoteParameter($value), ',');
+				if (strtoupper($key) === $wantedKey && in_array($wantedValue, array_map('strtoupper', $values), true)) {
 					$matched = true;
 					break;
 				}
@@ -189,6 +188,59 @@ final class VCardPatcher {
 			}
 		}
 		return true;
+	}
+
+	/** @param list<array{string,string}> $params */
+	private function renderHead(string $name, array $params): string {
+		$head = $name;
+		foreach ($params as [$key, $value]) {
+			$head .= ';' . $key . '=' . $this->encodeParameter($value);
+		}
+		return $head;
+	}
+
+	private function encodeParameter(string $value): string {
+		if (str_contains($value, '"')) {
+			throw ApiException::badRequest('vCard property parameters must not contain double quotes.');
+		}
+		return preg_match('/[:,;]/', $value) === 1 ? '"' . $value . '"' : $value;
+	}
+
+	private function unquoteParameter(string $value): string {
+		$value = trim($value);
+		if (strlen($value) >= 2 && $value[0] === '"' && $value[strlen($value) - 1] === '"') {
+			return substr($value, 1, -1);
+		}
+		return $value;
+	}
+
+	private function findDelimiter(string $value, string $delimiter): int|false {
+		$quoted = false;
+		for ($index = 0, $length = strlen($value); $index < $length; $index++) {
+			if ($value[$index] === '"') {
+				$quoted = !$quoted;
+			} elseif (!$quoted && $value[$index] === $delimiter) {
+				return $index;
+			}
+		}
+		return false;
+	}
+
+	/** @return list<string> */
+	private function splitOutsideQuotes(string $value, string $delimiter): array {
+		$parts = [];
+		$start = 0;
+		$quoted = false;
+		for ($index = 0, $length = strlen($value); $index < $length; $index++) {
+			if ($value[$index] === '"') {
+				$quoted = !$quoted;
+			} elseif (!$quoted && $value[$index] === $delimiter) {
+				$parts[] = substr($value, $start, $index - $start);
+				$start = $index + 1;
+			}
+		}
+		$parts[] = substr($value, $start);
+		return $parts;
 	}
 
 	private function fold(string $line, string $ending): string {

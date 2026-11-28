@@ -15,6 +15,7 @@ BASE = os.environ["BRIDGETTE_TEST_URL"].rstrip("/")
 PASSWORD = os.environ["BRIDGETTE_TEST_PASSWORD"]
 DECK_VERSION = os.environ["BRIDGETTE_TEST_DECK_VERSION"]
 AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
+HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
 
 
 def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False):
@@ -24,6 +25,8 @@ def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = 
 		"Content-Type": "application/json",
 		"OCS-APIRequest": "true",
 	}
+	if HOST:
+		headers["Host"] = HOST
 	request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
 	try:
 		with urllib.request.urlopen(request) as response:

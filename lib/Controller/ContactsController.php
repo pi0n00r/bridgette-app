@@ -45,13 +45,13 @@ final class ContactsController extends ApiController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function create(string $book, string $uri, string $vcardBase64): DataResponse {
-		return $this->respond(fn (): array => $this->contacts->create($book, $uri, $vcardBase64), 201);
+		return $this->respondMutation(fn (): array => $this->contacts->create($book, $uri, $vcardBase64), 201);
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function replace(string $book, string $uri, string $vcardBase64, string $etag): DataResponse {
-		return $this->respond(fn (): array => $this->contacts->replace($book, $uri, $vcardBase64, $etag));
+		return $this->respondMutation(fn (): array => $this->contacts->replace($book, $uri, $vcardBase64, $etag));
 	}
 
 	/**
@@ -62,12 +62,12 @@ final class ContactsController extends ApiController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function patch(string $book, string $uri, string $etag, array $set = [], array $remove = [], array $add = []): DataResponse {
-		return $this->respond(fn (): array => $this->contacts->patch($book, $uri, $etag, $set, $remove, $add));
+		return $this->respondMutation(fn (): array => $this->contacts->patch($book, $uri, $etag, $set, $remove, $add));
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function delete(string $book, string $uri, string $etag): DataResponse {
-		return $this->respond(fn (): array => $this->contacts->delete($book, $uri, $etag));
+		return $this->respondMutation(fn (): array => $this->contacts->delete($book, $uri, $etag));
 	}
 }
