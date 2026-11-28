@@ -47,6 +47,10 @@ through the same HTTP contracts Context Agent uses.
   workflow on that same fresh Nextcloud instance.
 - Authenticated API integration exercises all read/write/delete paths and stale
   ETag refusals.
+- Concurrent Bridgette and native CardDAV/CalDAV replacements never produce
+  two winners or a lost update.
+- SQLite, PostgreSQL, and an encryption-enabled SQLite installation pass the
+  packaged-app integration workflow.
 - OCS API Viewer exposes Bridgette's default spec.
 - Context Agent detects Bridgette, an administrator enables it, and all 16 tools
   execute as the signed-in user.
@@ -58,6 +62,7 @@ The fresh-install application gate can be repeated with:
 
 ```sh
 tests/integration/run-nextcloud34.sh
+NEXTCLOUD_ENCRYPTION=1 tests/integration/run-nextcloud34.sh
 NEXTCLOUD_DATABASE=pgsql tests/integration/run-nextcloud34.sh
 ```
 

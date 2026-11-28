@@ -11,6 +11,8 @@ use OC\Files\Filesystem;
 use OCA\Bridgette\Service\EtagGuard;
 use OCA\Bridgette\Service\FileMutationContext;
 use OCA\Bridgette\Storage\FileMutationStorageWrapper;
+use OCA\Bridgette\Listener\SabrePluginAddListener;
+use OCA\DAV\Events\SabrePluginAddEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -27,6 +29,7 @@ final class Application extends App implements IBootstrap {
 
 	public function register(IRegistrationContext $context): void {
 		Util::connectHook('OC_Filesystem', 'preSetup', $this, 'addStorageWrapper');
+		$context->registerEventListener(SabrePluginAddEvent::class, SabrePluginAddListener::class);
 	}
 
 	public function boot(IBootContext $context): void {
@@ -43,7 +46,9 @@ final class Application extends App implements IBootstrap {
 				'context' => $mutationContext,
 				'etag_guard' => $etagGuard,
 			]),
-			20,
+			// Encryption uses priority 2 and translates file_put_contents() into
+			// stream writes. Priority 1 keeps this plaintext guard outside it.
+			1,
 		);
 	}
 }

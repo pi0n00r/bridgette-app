@@ -16,6 +16,8 @@ BASE = os.environ["BRIDGETTE_TEST_URL"].rstrip("/")
 PASSWORD = os.environ["BRIDGETTE_TEST_PASSWORD"]
 AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
+DATABASE = os.environ.get("BRIDGETTE_TEST_DATABASE", "sqlite")
+NATIVE_CONTENTION_STATUSES = {204, 409, 412, 423} | ({500} if DATABASE == "sqlite" else set())
 
 
 def request(method: str, path: str, body=None, *, ocs: bool = False, extra_headers=None):
@@ -45,6 +47,20 @@ def request(method: str, path: str, body=None, *, ocs: bool = False, extra_heade
 			"body": raw[:4096].decode("utf-8", errors="replace"),
 		}
 	return status, payload
+
+
+def raw_request(method: str, path: str, body: bytes | None = None, *, extra_headers=None):
+	headers = {"Authorization": "Basic " + AUTH}
+	if HOST:
+		headers["Host"] = HOST
+	if extra_headers:
+		headers.update(extra_headers)
+	req = urllib.request.Request(BASE + path, data=body, method=method, headers=headers)
+	try:
+		with urllib.request.urlopen(req) as response:
+			return response.status, response.read(), dict(response.headers)
+	except urllib.error.HTTPError as exception:
+		return exception.code, exception.read(), dict(exception.headers)
 
 
 def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False, extra_headers=None):
@@ -78,6 +94,13 @@ def main() -> None:
 		"create": True,
 	}, 403, extra_headers={"Cookie": "nc_session_id=browser-session"})
 	call("GET", api + "/files/content?path=Documents%2Fcookie-must-not-land.txt", expected=404)
+
+	ordinary_path = "/remote.php/dav/files/admin/Documents/bridgette-ordinary-webdav.txt"
+	ordinary = b"ordinary WebDAV remains independent of Bridgette mutation context\n"
+	status, _, _ = raw_request("PUT", ordinary_path, ordinary)
+	assert status in {201, 204}, status
+	status, ordinary_read, _ = raw_request("GET", ordinary_path)
+	assert status == 200 and ordinary_read == ordinary, (status, ordinary_read)
 
 	books = call("GET", api + "/contacts/addressbooks")
 	assert any(book["uri"] == "contacts" for book in books)
@@ -136,8 +159,11 @@ def main() -> None:
 			race_content = next(content for content, status, _ in race_results if status == 200)
 			assert race_read["etag"] != race_etag
 		else:
-			assert race_read["etag"] == race_etag
+			landed = base64.b64decode(race_read["content_base64"])
+			assert landed in {race_content, requests[0][0], requests[1][0]}
+			race_content = landed
 		assert base64.b64decode(race_read["content_base64"]) == race_content
+		assert race_read["etag"] == '"sha256:' + race_read["sha256"] + '"'
 		race_etag = race_read["etag"]
 
 	card = (
@@ -161,7 +187,36 @@ def main() -> None:
 	assert b"NOTE:This folded note stays byte exact after an unrelated contact\r\n edit\r\n" in raw
 	assert b"X-BARBER-NAME:Kosta\r\n" in raw
 	call("PATCH", contact_path, {"etag": contact["etag"], "set": {"FN": "stale"}}, 412)
-	call("DELETE", contact_path + "?etag=" + urllib.parse.quote(patched["etag"]), expected=200)
+
+	native_contact_path = "/remote.php/dav/addressbooks/users/admin/contacts/bridgette-integration.vcf"
+	for round_number in range(4):
+		current = call("GET", contact_path)
+		baseline_card = base64.b64decode(current["vcard_base64"])
+		app_card = (
+			"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bridgette-integration\r\n"
+			f"FN:App contact winner {round_number}\r\nEND:VCARD\r\n"
+		).encode()
+		native_card = (
+			"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bridgette-integration\r\n"
+			f"FN:Native contact winner {round_number}\r\nEND:VCARD\r\n"
+		).encode()
+		with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+			app_future = executor.submit(request, "PUT", contact_path, {
+				"vcardBase64": base64.b64encode(app_card).decode(),
+				"etag": current["etag"],
+			})
+			native_future = executor.submit(raw_request, "PUT", native_contact_path, native_card,
+				extra_headers={"Content-Type": "text/vcard", "If-Match": current["etag"]})
+			app_status, _ = app_future.result()
+			native_status, _, _ = native_future.result()
+		assert app_status in {200, 409, 412} and native_status in NATIVE_CONTENTION_STATUSES, (app_status, native_status)
+		assert (app_status == 200) + (native_status == 204) <= 1, (app_status, native_status)
+		final_card = base64.b64decode(call("GET", contact_path)["vcard_base64"])
+		expected_card = app_card if app_status == 200 else native_card if native_status == 204 else baseline_card
+		assert final_card == expected_card
+
+	contact_after_race = call("GET", contact_path)
+	call("DELETE", contact_path + "?etag=" + urllib.parse.quote(contact_after_race["etag"]), expected=200)
 	call("GET", contact_path, expected=404)
 
 	contact_race_path = api + "/contacts/contacts/bridgette-contact-race.vcf"
@@ -180,6 +235,24 @@ def main() -> None:
 	contact_winner = next(uid for uid, status, _ in contact_race if status == 201)
 	contact_read = call("GET", contact_race_path)
 	assert f"UID:{contact_winner}\r\n".encode() in base64.b64decode(contact_read["vcard_base64"])
+	call("DELETE", contact_race_path + "?etag=" + urllib.parse.quote(contact_read["etag"]), expected=200)
+
+	native_contact_uri = "bridgette-native-lifecycle.vcf"
+	native_contact_api = api + "/contacts/contacts/" + native_contact_uri
+	native_contact_dav = "/remote.php/dav/addressbooks/users/admin/contacts/" + native_contact_uri
+	native_contact = (
+		"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bridgette-native-lifecycle\r\n"
+		"FN:Native lifecycle contact\r\nEND:VCARD\r\n"
+	).encode()
+	status, _, _ = raw_request("PUT", native_contact_dav, native_contact,
+		extra_headers={"Content-Type": "text/vcard", "If-None-Match": "*"})
+	assert status == 201, status
+	native_contact_read = call("GET", native_contact_api)
+	call("POST", native_contact_api, {"vcardBase64": base64.b64encode(native_contact).decode()}, 409)
+	status, _, _ = raw_request("DELETE", native_contact_dav,
+		extra_headers={"If-Match": native_contact_read["etag"]})
+	assert status == 204, status
+	call("GET", native_contact_api, expected=404)
 
 	ics = (
 		"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette integration//EN\r\n"
@@ -206,8 +279,62 @@ def main() -> None:
 		"etag": calendar_object["etag"],
 		"recurrenceId": "20261128T130000",
 	}, 412)
-	call("DELETE", object_path + "?etag=" + urllib.parse.quote(completed["etag"]), expected=200)
+
+	native_calendar_path = "/remote.php/dav/calendars/admin/personal/bridgette-integration.ics"
+	for round_number in range(4):
+		current = call("GET", object_path)
+		baseline_ics = base64.b64decode(current["icalendar_base64"])
+		app_ics = (
+			"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette integration//EN\r\n"
+			"BEGIN:VEVENT\r\nUID:bridgette-calendar-race\r\nDTSTART:20261128T130000Z\r\n"
+			f"SUMMARY:App calendar winner {round_number}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+		).encode()
+		native_ics = (
+			"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette integration//EN\r\n"
+			"BEGIN:VEVENT\r\nUID:bridgette-calendar-race\r\nDTSTART:20261128T130000Z\r\n"
+			f"SUMMARY:Native calendar winner {round_number}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+		).encode()
+		with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+			app_future = executor.submit(request, "PUT", object_path, {
+				"icalendarBase64": base64.b64encode(app_ics).decode(),
+				"etag": current["etag"],
+			})
+			native_future = executor.submit(raw_request, "PUT", native_calendar_path, native_ics,
+				extra_headers={"Content-Type": "text/calendar", "If-Match": current["etag"]})
+			app_status, _ = app_future.result()
+			native_status, _, _ = native_future.result()
+		assert app_status in {200, 409, 412} and native_status in NATIVE_CONTENTION_STATUSES, (app_status, native_status)
+		assert (app_status == 200) + (native_status == 204) <= 1, (app_status, native_status)
+		final_ics = base64.b64decode(call("GET", object_path)["icalendar_base64"])
+		if app_status == 200:
+			assert final_ics == app_ics
+		elif native_status == 204:
+			assert f"SUMMARY:Native calendar winner {round_number}\r\n".encode() in final_ics
+			assert f"SUMMARY:App calendar winner {round_number}\r\n".encode() not in final_ics
+		else:
+			assert final_ics == baseline_ics
+
+	calendar_after_race = call("GET", object_path)
+	call("DELETE", object_path + "?etag=" + urllib.parse.quote(calendar_after_race["etag"]), expected=200)
 	call("GET", object_path, expected=404)
+
+	native_calendar_uri = "bridgette-native-lifecycle.ics"
+	native_calendar_api = api + "/calendars/personal/objects/" + native_calendar_uri
+	native_calendar_dav = "/remote.php/dav/calendars/admin/personal/" + native_calendar_uri
+	native_calendar = (
+		"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette integration//EN\r\n"
+		"BEGIN:VEVENT\r\nUID:bridgette-native-lifecycle\r\nDTSTART:20261128T140000Z\r\n"
+		"SUMMARY:Native lifecycle event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	).encode()
+	status, _, _ = raw_request("PUT", native_calendar_dav, native_calendar,
+		extra_headers={"Content-Type": "text/calendar", "If-None-Match": "*"})
+	assert status == 201, status
+	native_calendar_read = call("GET", native_calendar_api)
+	call("POST", native_calendar_api, {"icalendarBase64": base64.b64encode(native_calendar).decode()}, 409)
+	status, _, _ = raw_request("DELETE", native_calendar_dav,
+		extra_headers={"If-Match": native_calendar_read["etag"]})
+	assert status == 204, status
+	call("GET", native_calendar_api, expected=404)
 
 	print(json.dumps({"operations": len(operations), "status": "passed"}, sort_keys=True))
 

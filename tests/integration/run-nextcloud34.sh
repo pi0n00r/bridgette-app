@@ -7,6 +7,7 @@ app_root=$(cd "${BRIDGETTE_APP_ROOT:-$repo}" && pwd)
 image=${NEXTCLOUD_IMAGE:-nextcloud:34-apache}
 database=${NEXTCLOUD_DATABASE:-sqlite}
 database_image=${NEXTCLOUD_DATABASE_IMAGE:-postgres:17-alpine}
+encryption=${NEXTCLOUD_ENCRYPTION:-0}
 suffix="$$-${RANDOM}"
 container="bridgette-nc34-$suffix"
 database_container=""
@@ -111,6 +112,14 @@ docker exec "$container" php -r '
 	}
 '
 docker exec -u www-data "$container" php occ app:enable bridgette >/dev/null
+if [[ "$encryption" == 1 ]]; then
+	docker exec -u www-data "$container" php occ app:enable encryption >/dev/null
+	docker exec -u www-data "$container" php occ encryption:enable >/dev/null
+	docker exec -u www-data "$container" php occ encryption:status | grep -q 'enabled: true'
+elif [[ "$encryption" != 0 ]]; then
+	printf 'Unsupported NEXTCLOUD_ENCRYPTION value: %s\n' "$encryption" >&2
+	exit 2
+fi
 docker exec "$container" chown www-data:www-data /var/www/html/custom_apps
 docker exec -u www-data "$container" php occ app:install deck >/dev/null
 deck_version=$(docker exec -u www-data "$container" php occ app:list --output=json \
@@ -132,6 +141,7 @@ port=$(docker port "$container" 80/tcp | sed -E 's/.*:([0-9]+)$/\1/')
 BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \
 BRIDGETTE_TEST_HOST="nextcloud.test" \
+	BRIDGETTE_TEST_DATABASE="$database" \
 	python3 "$repo/tests/integration/verify.py"
 BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \
@@ -150,4 +160,4 @@ test "$status" = 403
 grep -q 'excluded from agent access' /tmp/bridgette-excluded-"$suffix".json
 rm -f /tmp/bridgette-excluded-"$suffix".json
 
-printf 'Nextcloud 34 integration passed (%s)\n' "$database"
+printf 'Nextcloud 34 integration passed (%s, encryption=%s)\n' "$database" "$encryption"

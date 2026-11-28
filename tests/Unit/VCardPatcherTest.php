@@ -106,6 +106,15 @@ final class VCardPatcherTest extends TestCase {
 		$updated = (new VCardPatcher())->patch($card, [], ['TEL;X-LABEL=ACME'], []);
 
 		self::assertStringContainsString("TEL;TYPE=CELL;X-LABEL=\"ACME,Inc\":+14165550100\r\n", $updated);
+		$removed = (new VCardPatcher())->patch($card, [], ['TEL;X-LABEL=ACME,Inc'], []);
+		self::assertStringNotContainsString('TEL;TYPE=CELL;X-LABEL', $removed);
+	}
+
+	public function testUnquotedExtensionParameterListMatchesIndividualMembers(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE=CELL;X-TAGS=red,blue:', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;X-TAGS=blue' => '+14165550320'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=CELL;X-TAGS=red,blue:+14165550320\r\n", $updated);
 	}
 
 	public function testAddedListParameterKeepsSeparateValues(): void {

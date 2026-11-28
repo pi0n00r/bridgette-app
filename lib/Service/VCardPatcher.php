@@ -212,14 +212,13 @@ final class VCardPatcher {
 
 	/** @return list<string> */
 	private function parameterValues(string $key, string $value): array {
-		if (!isset(self::LIST_PARAMETERS[strtoupper($key)])) {
-			return [$this->unquoteParameter($value)];
-		}
-
 		$values = [];
 		foreach ($this->splitOutsideQuotes($value, ',') as $part) {
-			foreach (explode(',', $this->unquoteParameter($part)) as $member) {
-				$values[] = $member;
+			$unquoted = $this->unquoteParameter($part);
+			if (isset(self::LIST_PARAMETERS[strtoupper($key)])) {
+				array_push($values, ...explode(',', $unquoted));
+			} else {
+				$values[] = $unquoted;
 			}
 		}
 		return $values;

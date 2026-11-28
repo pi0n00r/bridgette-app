@@ -75,7 +75,7 @@ final class ContactService {
 		$bookData = $this->ownedBook($book);
 		$uri = $this->nameGuard->objectName($uri, 'contact URI');
 		$vcard = $this->decodeAndValidate($vcardBase64);
-		$this->mutationGuard->contactCreate($bookData['id'], function () use ($bookData, $uri, $vcard): void {
+		$this->mutationGuard->contactCreate($bookData['id'], $uri, function () use ($bookData, $uri, $vcard): void {
 			if ($this->backend->getCard($bookData['id'], $uri) !== false) {
 				throw ApiException::conflict('A contact with this URI already exists.');
 			}

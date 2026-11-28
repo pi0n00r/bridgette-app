@@ -13,27 +13,34 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
 final class DavMutationGuard {
-	public function __construct(private readonly IDBConnection $db) {
+	public function __construct(
+		private readonly IDBConnection $db,
+		private readonly DavResourceLock $resourceLock,
+	) {
 	}
 
 	/** @template T @param callable(): T $operation @return T */
 	public function contact(int|string $addressBookId, string $uri, callable $operation): mixed {
-		return $this->withRowLock('cards', 'addressbookid', $addressBookId, $uri, $operation);
+		return $this->resourceLock->with('contact', $addressBookId, $uri, fn (): mixed =>
+			$this->withRowLock('cards', 'addressbookid', $addressBookId, $uri, $operation));
 	}
 
 	/** @template T @param callable(): T $operation @return T */
-	public function contactCreate(int|string $addressBookId, callable $operation): mixed {
-		return $this->withCollectionLock('addressbooks', $addressBookId, $operation);
+	public function contactCreate(int|string $addressBookId, string $uri, callable $operation): mixed {
+		return $this->resourceLock->with('contact', $addressBookId, $uri, fn (): mixed =>
+			$this->withCollectionLock('addressbooks', $addressBookId, $operation));
 	}
 
 	/** @template T @param callable(): T $operation @return T */
 	public function calendar(int|string $calendarId, string $uri, callable $operation): mixed {
-		return $this->withRowLock('calendarobjects', 'calendarid', $calendarId, $uri, $operation, 'calendartype', 0);
+		return $this->resourceLock->with('calendar', $calendarId, $uri, fn (): mixed =>
+			$this->withRowLock('calendarobjects', 'calendarid', $calendarId, $uri, $operation, 'calendartype', 0));
 	}
 
 	/** @template T @param callable(): T $operation @return T */
-	public function calendarCreate(int|string $calendarId, callable $operation): mixed {
-		return $this->withCollectionLock('calendars', $calendarId, $operation);
+	public function calendarCreate(int|string $calendarId, string $uri, callable $operation): mixed {
+		return $this->resourceLock->with('calendar', $calendarId, $uri, fn (): mixed =>
+			$this->withCollectionLock('calendars', $calendarId, $operation));
 	}
 
 	/** @template T @param callable(): T $operation @return T */
@@ -60,9 +67,8 @@ final class DavMutationGuard {
 	}
 
 	/**
-	 * The DAV backends use the same database connection and nested transactions.
-	 * Locking the object row makes the fresh ETag check and backend mutation one
-	 * serial operation with respect to ordinary CardDAV and CalDAV writers.
+	 * The row lock protects direct backend operations while DavResourceLock is
+	 * shared with the native Sabre DAV request path.
 	 *
 	 * @template T
 	 * @param callable(): T $operation
