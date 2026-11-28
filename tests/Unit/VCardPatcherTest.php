@@ -76,4 +76,64 @@ final class VCardPatcherTest extends TestCase {
 			}
 		}
 	}
+
+	public function testQuotedParameterDelimitersArePreservedAndMatched(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE="CELL";X-LABEL="Desk:west;phone":', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;TYPE=CELL' => '+14165550300'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=\"CELL\";X-LABEL=\"Desk:west;phone\":+14165550300\r\n", $updated);
+	}
+
+	public function testQuotedTypeListMatchesIndividualMembers(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE="work,cell,voice":', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;TYPE=CELL' => '+14165550310'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=\"work,cell,voice\":+14165550310\r\n", $updated);
+	}
+
+	public function testAddedDelimiterParameterIsQuoted(): void {
+		$updated = (new VCardPatcher())->patch(self::CARD, [], [], [[
+			'name' => 'EMAIL',
+			'value' => 'gary@example.test',
+			'params' => ['X-LABEL' => 'Desk:west'],
+		]]);
+
+		self::assertStringContainsString("EMAIL;X-LABEL=\"Desk:west\":gary@example.test\r\n", $updated);
+	}
+
+	public function testQuotedCommaDoesNotBecomeAParameterList(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE=CELL;X-LABEL="ACME,Inc":', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, [], ['TEL;X-LABEL=ACME'], []);
+
+		self::assertStringContainsString("TEL;TYPE=CELL;X-LABEL=\"ACME,Inc\":+14165550100\r\n", $updated);
+		$removed = (new VCardPatcher())->patch($card, [], ['TEL;X-LABEL=ACME,Inc'], []);
+		self::assertStringNotContainsString('TEL;TYPE=CELL;X-LABEL', $removed);
+	}
+
+	public function testUnquotedExtensionParameterListMatchesIndividualMembers(): void {
+		$card = str_replace('TEL;TYPE=CELL:', 'TEL;TYPE=CELL;X-TAGS=red,blue:', self::CARD);
+		$updated = (new VCardPatcher())->patch($card, ['TEL;X-TAGS=blue' => '+14165550320'], [], []);
+
+		self::assertStringContainsString("TEL;TYPE=CELL;X-TAGS=red,blue:+14165550320\r\n", $updated);
+	}
+
+	public function testAddedListParameterKeepsSeparateValues(): void {
+		$updated = (new VCardPatcher())->patch(self::CARD, [], [], [[
+			'name' => 'TEL',
+			'value' => '+14165550400',
+			'params' => ['TYPE' => 'HOME,VOICE'],
+		]]);
+
+		self::assertStringContainsString("TEL;TYPE=HOME,VOICE:+14165550400\r\n", $updated);
+	}
+
+	public function testAddedScalarCommaParameterIsQuoted(): void {
+		$updated = (new VCardPatcher())->patch(self::CARD, [], [], [[
+			'name' => 'EMAIL',
+			'value' => 'gary@example.test',
+			'params' => ['X-LABEL' => 'ACME, Inc'],
+		]]);
+
+		self::assertStringContainsString("EMAIL;X-LABEL=\"ACME, Inc\":gary@example.test\r\n", $updated);
+	}
 }

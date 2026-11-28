@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Bridgette\Service;
 
 use OCA\Bridgette\Exception\ApiException;
+use OCP\Files\Storage\IStorage;
 
 final class EtagGuard {
 	public function assertMatches(string $expected, string $current): void {
@@ -27,5 +28,30 @@ final class EtagGuard {
 			return substr($etag, 1, -1);
 		}
 		return $etag;
+	}
+
+	public function strongContent(string $content): string {
+		return '"sha256:' . hash('sha256', $content) . '"';
+	}
+
+	public function strongFile(IStorage $storage, string $path): string {
+		$hash = $storage->hash('sha256', $path, false);
+		if (is_string($hash) && $hash !== '') {
+			return '"sha256:' . strtolower($hash) . '"';
+		}
+
+		$stream = $storage->fopen($path, 'rb');
+		if (!is_resource($stream)) {
+			throw ApiException::conflict('The file could not be fingerprinted; read it again before retrying.');
+		}
+		try {
+			$context = hash_init('sha256');
+			if (hash_update_stream($context, $stream) === false) {
+				throw ApiException::conflict('The file could not be fingerprinted; read it again before retrying.');
+			}
+			return '"sha256:' . hash_final($context) . '"';
+		} finally {
+			fclose($stream);
+		}
 	}
 }

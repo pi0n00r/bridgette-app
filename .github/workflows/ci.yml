@@ -28,6 +28,16 @@ jobs:
 
   nextcloud-34:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: sqlite
+            encryption: 0
+          - database: sqlite
+            encryption: 1
+          - database: pgsql
+            encryption: 0
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Build reproducible package
@@ -42,4 +52,6 @@ jobs:
       - name: Test packaged app on Nextcloud 34
         env:
           BRIDGETTE_APP_ROOT: /tmp/bridgette-package/bridgette
+          NEXTCLOUD_DATABASE: ${{ matrix.database }}
+          NEXTCLOUD_ENCRYPTION: ${{ matrix.encryption }}
         run: tests/integration/run-nextcloud34.sh

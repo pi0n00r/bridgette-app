@@ -39,4 +39,14 @@ abstract class ApiController extends Controller {
 			], 500);
 		}
 	}
+
+	/** @param callable(): array<string, mixed>|list<mixed> $operation */
+	protected function respondMutation(callable $operation, int $successStatus = 200): DataResponse {
+		return $this->respond(function () use ($operation): array {
+			if (trim($this->request->getHeader('Cookie')) !== '') {
+				throw ApiException::forbidden('Mutating API requests do not accept browser session cookies.');
+			}
+			return $operation();
+		}, $successStatus);
+	}
 }

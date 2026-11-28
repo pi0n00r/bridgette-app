@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 - 2026-11-28
+
+- Require Nextcloud-verified, cookie-free API or AppAPI authentication for
+  every mutating operation.
+- Make file creation and replacement conditional inside Nextcloud's locked
+  native write path using collision-resistant content ETags, and return a
+  coherent locked snapshot after each write.
+- Reject browser-cookie mutations even when a caller supplies an API-looking
+  header; mutating routes accept only Nextcloud-verified API or AppAPI users.
+- Serialize Bridgette and native CardDAV/CalDAV writers around the same
+  resource lock, then recheck native DAV preconditions under that lock.
+- Keep the guarded file wrapper outside Nextcloud's encryption wrapper so
+  encrypted file replacements retain the same atomic ETag contract.
+- Restrict contacts and calendars to collections owned by the current user.
+- Preserve exact file-name whitespace, quoted vCard parameters, and
+  multi-valued vCard parameter semantics.
+- Expand the Nextcloud 34 package gate with SQLite, encrypted SQLite,
+  PostgreSQL, native DAV races, large-file, stale-ETag, Deck,
+  application-code-checker, and failure-diagnostic coverage.
+
 ## 0.1.0 - 2026-11-28
 
 - Add a Nextcloud-native OpenAPI app for Context Agent discovery.

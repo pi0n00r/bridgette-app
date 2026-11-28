@@ -33,6 +33,9 @@ final class FilesController extends ApiController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function write(string $path, string $contentBase64, ?string $etag = null, bool $create = false): DataResponse {
-		return $this->respond(fn (): array => $this->files->write($path, $contentBase64, $etag, $create));
+		return $this->respondMutation(
+			fn (): array => $this->files->write($path, $contentBase64, $etag, $create),
+			$create ? 201 : 200,
+		);
 	}
 }

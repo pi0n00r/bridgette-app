@@ -19,7 +19,7 @@ final class NameGuard {
 	}
 
 	public function filePath(string $path): string {
-		$path = ltrim(trim($path), '/');
+		$path = ltrim($path, '/');
 		if ($path === '' || str_contains($path, "\0") || str_contains($path, '\\')) {
 			throw ApiException::badRequest('Invalid file path.');
 		}

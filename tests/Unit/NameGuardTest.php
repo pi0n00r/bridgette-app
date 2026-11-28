@@ -17,6 +17,10 @@ final class NameGuardTest extends TestCase {
 		self::assertSame('Documents/report.txt', (new NameGuard())->filePath('/Documents/report.txt'));
 	}
 
+	public function testPreservesFilenameWhitespace(): void {
+		self::assertSame('Documents/ report.txt ', (new NameGuard())->filePath('Documents/ report.txt '));
+	}
+
 	#[DataProvider('invalidPaths')]
 	public function testRejectsTraversalAndAmbiguousPaths(string $path): void {
 		$this->expectException(ApiException::class);

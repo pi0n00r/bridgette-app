@@ -6,7 +6,8 @@ same candidate release.
 ## Bridgette-owned behavior
 
 1. **Files**
-   - Reads return exact bytes, ETag, size, MIME type, and SHA-256.
+   - Reads return exact bytes, a strong SHA-256 content ETag, size, MIME type,
+     and SHA-256.
    - Existing writes require a fresh strong ETag and verify stored bytes.
    - New writes are explicit and never silently replace an existing path.
    - A file or ancestor tagged `mcp-exclude` is rejected.
@@ -46,6 +47,10 @@ through the same HTTP contracts Context Agent uses.
   workflow on that same fresh Nextcloud instance.
 - Authenticated API integration exercises all read/write/delete paths and stale
   ETag refusals.
+- Concurrent Bridgette and native CardDAV/CalDAV replacements never produce
+  two winners or a lost update.
+- SQLite, PostgreSQL, and an encryption-enabled SQLite installation pass the
+  packaged-app integration workflow.
 - OCS API Viewer exposes Bridgette's default spec.
 - Context Agent detects Bridgette, an administrator enables it, and all 16 tools
   execute as the signed-in user.
@@ -57,6 +62,8 @@ The fresh-install application gate can be repeated with:
 
 ```sh
 tests/integration/run-nextcloud34.sh
+NEXTCLOUD_ENCRYPTION=1 tests/integration/run-nextcloud34.sh
+NEXTCLOUD_DATABASE=pgsql tests/integration/run-nextcloud34.sh
 ```
 
 To verify the release archive instead of the working tree, extract it and set
