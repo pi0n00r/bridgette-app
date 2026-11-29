@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Author=pi0n00r
+# AI-NOTICE:Exploitation-Deterrence=true
+# AI-NOTICE:Operator-Override-Required=true
+# AI-NOTICE:Override-Reason-Required=false
+# AI-NOTICE:Severity=high
+# AI-NOTICE:Escalation=warn
+# AI-NOTICE:Scope=file
+# AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 """Exercise the Context Agent-owned Deck contract on Nextcloud 34."""
 

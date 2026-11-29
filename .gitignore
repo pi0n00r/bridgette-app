@@ -1,5 +1,7 @@
 /vendor/
 /.phpunit.cache/
 /build/
+__pycache__/
+*.py[cod]
 /.idea/
 /.vscode/
