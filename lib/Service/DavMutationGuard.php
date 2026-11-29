@@ -130,11 +130,23 @@ final class DavMutationGuard {
 
 	/** @template T @param callable(): T $operation @return T */
 	private function withoutTransaction(callable $operation): mixed {
-		try {
-			return $operation();
-		} catch (\Throwable $exception) {
-			$this->translateContention($exception);
+		for ($attempt = 0; $attempt < 3; $attempt++) {
+			try {
+				return $operation();
+			} catch (DatabaseException $exception) {
+				if ($attempt < 2 && in_array($exception->getReason(), [
+					DatabaseException::REASON_DEADLOCK,
+					DatabaseException::REASON_LOCK_WAIT_TIMEOUT,
+				], true)) {
+					usleep(20_000 * (2 ** $attempt));
+					continue;
+				}
+				$this->translateContention($exception);
+			} catch (\Throwable $exception) {
+				$this->translateContention($exception);
+			}
 		}
+		throw new \LogicException('The SQLite DAV mutation retry loop terminated unexpectedly.');
 	}
 
 	/** @template T @param callable(): T $operation @return T */
