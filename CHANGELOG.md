@@ -24,6 +24,9 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
   `mcp-exclude` inheritance while also returning a UTF-8 text view.
 - Expand the fresh Nextcloud 34 gate with owner/recipient share coverage and
   negative tests for own files, non-note shares, and unknown IDs.
+- Keep SQLite DAV writes outside a deferred outer transaction so a losing
+  lock probe cannot force both contenders to report a conflict; retain the
+  same 409 contention contract and repeat the create-race regression.
 
 ## 0.3.0 - 2026-11-28
 

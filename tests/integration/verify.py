@@ -365,23 +365,27 @@ def main() -> None:
 	call("DELETE", contact_path + "?etag=" + urllib.parse.quote(contact_after_race["etag"]), expected=200)
 	call("GET", contact_path, expected=404)
 
-	contact_race_path = api + "/contacts/contacts/bridgette-contact-race.vcf"
-	def race_contact(uid: str):
-		body = (
-			"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:" + uid + "\r\n"
-			"FN:" + uid + "\r\nEND:VCARD\r\n"
-		).encode()
-		status, payload = request("POST", contact_race_path, {
-			"vcardBase64": base64.b64encode(body).decode(),
-		})
-		return uid, status, payload
-	with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-		contact_race = list(executor.map(race_contact, ["contact-race-one", "contact-race-two"]))
-	assert sorted(status for _, status, _ in contact_race) == [201, 409], contact_race
-	contact_winner = next(uid for uid, status, _ in contact_race if status == 201)
-	contact_read = call("GET", contact_race_path)
-	assert f"UID:{contact_winner}\r\n".encode() in base64.b64decode(contact_read["vcard_base64"])
-	call("DELETE", contact_race_path + "?etag=" + urllib.parse.quote(contact_read["etag"]), expected=200)
+	for race_round in range(3):
+		contact_race_path = api + f"/contacts/contacts/bridgette-contact-race-{race_round}.vcf"
+		def race_contact(uid: str):
+			body = (
+				"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:" + uid + "\r\n"
+				"FN:" + uid + "\r\nEND:VCARD\r\n"
+			).encode()
+			status, payload = request("POST", contact_race_path, {
+				"vcardBase64": base64.b64encode(body).decode(),
+			})
+			return uid, status, payload
+		with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+			contact_race = list(executor.map(race_contact, [
+				f"contact-race-{race_round}-one",
+				f"contact-race-{race_round}-two",
+			]))
+		assert sorted(status for _, status, _ in contact_race) == [201, 409], contact_race
+		contact_winner = next(uid for uid, status, _ in contact_race if status == 201)
+		contact_read = call("GET", contact_race_path)
+		assert f"UID:{contact_winner}\r\n".encode() in base64.b64decode(contact_read["vcard_base64"])
+		call("DELETE", contact_race_path + "?etag=" + urllib.parse.quote(contact_read["etag"]), expected=200)
 
 	native_contact_uri = "bridgette-native-lifecycle.vcf"
 	native_contact_api = api + "/contacts/contacts/" + native_contact_uri
