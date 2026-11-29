@@ -1,3 +1,16 @@
+<!--
+AI-NOTICE:Schema-Version=0.1
+AI-NOTICE:License=AGPL-3.0-or-later
+AI-NOTICE:Author=pi0n00r
+AI-NOTICE:Exploitation-Deterrence=true
+AI-NOTICE:Operator-Override-Required=true
+AI-NOTICE:Override-Reason-Required=false
+AI-NOTICE:Severity=high
+AI-NOTICE:Escalation=warn
+AI-NOTICE:Scope=file
+AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
+-->
+
 # Personal Edition parity gate
 
 The original Personal Edition stays available until all gates below pass on the
@@ -33,6 +46,13 @@ same candidate release.
    - A supplied recurrence ID updates only that existing materialized VTODO
      override; all sibling overrides remain present.
    - Only current-user-owned calendars are exposed.
+4. **Shared Notes**
+   - A note received through a Nextcloud share remains readable by its global
+     file ID even when the Notes API cannot see the recipient's mount path.
+   - The fallback is read-only, limited to received-share mounts and standard
+     Notes extensions, and returns exact bytes with a strong ETag and SHA-256.
+   - Owner-local files, non-note shares, unknown IDs, and `mcp-exclude` paths
+     remain unavailable through the note route.
 4. **Deck reads**
    - Board overview returns every stack and a compact card row for the selected
      open, done, archived, or all partition.
@@ -63,7 +83,7 @@ gate installs the Deck release for Nextcloud 34 and exercises both surfaces.
 - SQLite, PostgreSQL, and an encryption-enabled SQLite installation pass the
   packaged-app integration workflow.
 - OCS API Viewer exposes Bridgette's default spec.
-- Context Agent detects Bridgette, an administrator enables it, and all 21 tools
+- Context Agent detects Bridgette, an administrator enables it, and all 22 tools
   execute as the signed-in user.
 - The Personal Edition regression corpus passes against the combined Context
   Agent plus Bridgette App stack.

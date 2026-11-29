@@ -1,8 +1,20 @@
 {
   "openapi": "3.0.3",
+  "x-ai-notice": {
+    "schemaVersion": "0.1",
+    "license": "AGPL-3.0-or-later",
+    "author": "pi0n00r",
+    "exploitationDeterrence": true,
+    "operatorOverrideRequired": true,
+    "overrideReasonRequired": false,
+    "severity": "high",
+    "escalation": "warn",
+    "scope": "file",
+    "contact": "https://github.com/pi0n00r/bridgette-app/issues"
+  },
   "info": {
     "title": "Bridgette",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Curated, current-user Nextcloud operations with lossless data handling and ETag guards.",
     "license": {"name": "AGPL-3.0-or-later"}
   },
@@ -126,6 +138,19 @@
           {"name": "cardId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
         ],
         "responses": {"200": {"description": "Complete card with ETag"}, "404": {"description": "Missing card or identity mismatch"}}
+      }
+    },
+    "/index.php/apps/bridgette/api/v1/notes/shared/{fileId}": {
+      "get": {
+        "operationId": "readSharedNote",
+        "summary": "Read one received shared note by file ID when the Notes API cannot see its mount path.",
+        "parameters": [
+          {"name": "fileId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "Read-only shared note with exact bytes and strong ETag"},
+          "404": {"description": "Not a visible received shared note"}
+        }
       }
     },
     "/index.php/apps/bridgette/api/v1/contacts/addressbooks": {

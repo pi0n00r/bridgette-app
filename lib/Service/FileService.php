@@ -1,5 +1,16 @@
 <?php
 
+// AI-NOTICE:Schema-Version=0.1
+// AI-NOTICE:License=AGPL-3.0-or-later
+// AI-NOTICE:Author=pi0n00r
+// AI-NOTICE:Exploitation-Deterrence=true
+// AI-NOTICE:Operator-Override-Required=true
+// AI-NOTICE:Override-Reason-Required=false
+// AI-NOTICE:Severity=high
+// AI-NOTICE:Escalation=warn
+// AI-NOTICE:Scope=file
+// AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
+
 declare(strict_types=1);
 
 // SPDX-FileCopyrightText: 2026 Gary Bajaj
@@ -17,6 +28,7 @@ use OCP\Lock\LockedException;
 
 final class FileService {
 	private const MAX_CONTENT_BYTES = 67108864;
+	private const NOTE_EXTENSIONS = ['md', 'txt', 'org', 'markdown', 'note'];
 
 	public function __construct(
 		private readonly CurrentUser $currentUser,
@@ -55,6 +67,86 @@ final class FileService {
 		} finally {
 			$node->unlock(ILockingProvider::LOCK_SHARED);
 		}
+	}
+
+	/** @return array<string, mixed> */
+	public function readSharedNote(int $fileId): array {
+		if ($fileId < 1) {
+			throw ApiException::badRequest('The shared note file ID must be positive.');
+		}
+
+		$userFolder = $this->userFolder();
+		$candidates = [];
+		foreach ($userFolder->getById($fileId) as $node) {
+			if (!$node instanceof File) {
+				continue;
+			}
+			$extension = strtolower(pathinfo($node->getName(), PATHINFO_EXTENSION));
+			if (!in_array($extension, self::NOTE_EXTENSIONS, true)) {
+				continue;
+			}
+			if ($node->getMountPoint()->getMountType() !== 'shared') {
+				continue;
+			}
+			try {
+				$path = $this->relativePath($node, $userFolder);
+				$parentPath = dirname($path);
+				$recipientParent = $parentPath === '.' ? $userFolder : $userFolder->get($parentPath);
+				if (!$recipientParent instanceof Folder) {
+					continue;
+				}
+				$this->excludedTagGuard->assertVisible($recipientParent, $userFolder);
+
+				$owner = $node->getOwner();
+				if ($owner === null) {
+					continue;
+				}
+				$ownerFolder = $this->rootFolder->getUserFolder($owner->getUID());
+				$sourceNodes = array_values(array_filter(
+					$ownerFolder->getById($fileId),
+					static fn (Node $source): bool => $source instanceof File,
+				));
+				if ($sourceNodes === []) {
+					continue;
+				}
+				foreach ($sourceNodes as $sourceNode) {
+					$this->excludedTagGuard->assertVisible($sourceNode, $ownerFolder);
+				}
+			} catch (ApiException $exception) {
+				if ($exception->getHttpStatus() === 403) {
+					continue;
+				}
+				throw $exception;
+			}
+			$candidates[] = $node;
+		}
+
+		usort($candidates, static fn (File $left, File $right): int => strcmp($left->getPath(), $right->getPath()));
+		$node = $candidates[0] ?? null;
+		if (!$node instanceof File) {
+			throw ApiException::notFound('The shared note is not available to the current user.');
+		}
+
+		try {
+			$node->lock(ILockingProvider::LOCK_SHARED);
+		} catch (LockedException) {
+			throw ApiException::conflict('The shared note changed concurrently; read it again before retrying.');
+		}
+		try {
+			$content = $node->getContent();
+			$path = $this->relativePath($node, $userFolder);
+			$result = $this->fileResult($path, $node, $content);
+		} finally {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
+		}
+
+		return $result + [
+			'id' => $fileId,
+			'title' => pathinfo($node->getName(), PATHINFO_FILENAME),
+			'content' => mb_scrub($content, 'UTF-8'),
+			'modified' => $node->getMTime(),
+			'readonly' => true,
+		];
 	}
 
 	/** @return array<string, mixed> */
@@ -249,6 +341,15 @@ final class FileService {
 	private function joinPath(string $parent, string $name): string {
 		$parent = trim($parent, '/');
 		return $parent === '' ? $name : $parent . '/' . $name;
+	}
+
+	private function relativePath(Node $node, Folder $userFolder): string {
+		$prefix = rtrim($userFolder->getPath(), '/') . '/';
+		$path = $node->getPath();
+		if (!str_starts_with($path, $prefix)) {
+			throw ApiException::forbidden('The resolved file is outside the current user folder.');
+		}
+		return substr($path, strlen($prefix));
 	}
 
 	private function likePattern(string $pattern): string {

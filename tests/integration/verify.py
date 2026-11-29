@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Author=pi0n00r
+# AI-NOTICE:Exploitation-Deterrence=true
+# AI-NOTICE:Operator-Override-Required=true
+# AI-NOTICE:Override-Reason-Required=false
+# AI-NOTICE:Severity=high
+# AI-NOTICE:Escalation=warn
+# AI-NOTICE:Scope=file
+# AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 """Exercise Bridgette against a fresh Nextcloud 34 instance."""
 
@@ -11,6 +21,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 BASE = os.environ["BRIDGETTE_TEST_URL"].rstrip("/")
 PASSWORD = os.environ["BRIDGETTE_TEST_PASSWORD"]
@@ -49,8 +60,16 @@ def request(method: str, path: str, body=None, *, ocs: bool = False, extra_heade
 	return status, payload
 
 
-def raw_request(method: str, path: str, body: bytes | None = None, *, extra_headers=None):
-	headers = {"Authorization": "Basic " + AUTH}
+def raw_request(
+	method: str,
+	path: str,
+	body: bytes | None = None,
+	*,
+	username: str = "admin",
+	extra_headers=None,
+):
+	auth = base64.b64encode(f"{username}:{PASSWORD}".encode()).decode()
+	headers = {"Authorization": "Basic " + auth}
 	if HOST:
 		headers["Host"] = HOST
 	if extra_headers:
@@ -61,6 +80,48 @@ def raw_request(method: str, path: str, body: bytes | None = None, *, extra_head
 			return response.status, response.read(), dict(response.headers)
 	except urllib.error.HTTPError as exception:
 		return exception.code, exception.read(), dict(exception.headers)
+
+
+def webdav_file_id(username: str, path: str) -> int:
+	body = b'''<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+  <d:prop><oc:fileid/></d:prop>
+</d:propfind>'''
+	status, raw, _ = raw_request(
+		"PROPFIND",
+		"/remote.php/dav/files/" + urllib.parse.quote(username) + "/" + urllib.parse.quote(path),
+		body,
+		username=username,
+		extra_headers={"Content-Type": "application/xml", "Depth": "0"},
+	)
+	assert status == 207, (username, path, status, raw[:4096])
+	value = ET.fromstring(raw).findtext(".//{http://owncloud.org/ns}fileid")
+	assert value is not None and value.isdigit(), (username, path, value)
+	return int(value)
+
+
+def share_file(username: str, path: str, recipient: str) -> dict:
+	body = urllib.parse.urlencode({
+		"path": "/" + path.lstrip("/"),
+		"shareType": 0,
+		"shareWith": recipient,
+		"permissions": 1,
+	}).encode()
+	status, raw, _ = raw_request(
+		"POST",
+		"/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json",
+		body,
+		username=username,
+		extra_headers={
+			"Content-Type": "application/x-www-form-urlencoded",
+			"OCS-APIRequest": "true",
+		},
+	)
+	assert status == 200, (username, path, status, raw[:4096])
+	payload = json.loads(raw)
+	assert payload["ocs"]["meta"]["status"] == "ok", payload
+	assert payload["ocs"]["meta"]["statuscode"] in {100, 200}, payload
+	return payload["ocs"]["data"]
 
 
 def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False, extra_headers=None):
@@ -77,7 +138,7 @@ def main() -> None:
 		"id": "bridgette",
 		"specs": ["bridgette"],
 		"name": "Bridgette",
-		"version": "0.3.0",
+		"version": "0.4.0",
 		"always_enabled": False,
 	}]
 	spec = call("GET", "/index.php/apps/ocs_api_viewer/apps/bridgette", ocs=True)
@@ -87,7 +148,7 @@ def main() -> None:
 		for method in ("get", "post", "put", "patch", "delete")
 		if method in item
 	]
-	assert len(operations) == len(set(operations)) == 21
+	assert len(operations) == len(set(operations)) == 22
 	call("PUT", api + "/files/content", {
 		"path": "Documents/cookie-must-not-land.txt",
 		"contentBase64": base64.b64encode(b"must not land").decode(),
@@ -130,6 +191,62 @@ def main() -> None:
 	)
 	assert search["total_found"] == 10 and len(search["results"]) == 5
 	assert search["filters_applied"]["limit"] == 5
+
+	owner_root = "/remote.php/dav/files/reviewer"
+	status, _, _ = raw_request("MKCOL", owner_root + "/Notes", username="reviewer")
+	assert status in {201, 405}, status
+	shared_note_content = b"# Shared ADR\n\nRecipient-readable through the mounted share.\n"
+	status, _, _ = raw_request(
+		"PUT",
+		owner_root + "/Notes/bridgette-shared-adr.md",
+		shared_note_content,
+		username="reviewer",
+		extra_headers={"Content-Type": "text/markdown"},
+	)
+	assert status in {201, 204}, status
+	owner_note_id = webdav_file_id("reviewer", "Notes/bridgette-shared-adr.md")
+	shared_note_receipt = share_file("reviewer", "Notes/bridgette-shared-adr.md", "admin")
+	shared_note_path = shared_note_receipt["file_target"].lstrip("/")
+	shared_note_id = webdav_file_id("admin", shared_note_path)
+	assert shared_note_id == owner_note_id, (owner_note_id, shared_note_id, shared_note_receipt)
+	shared_note = call("GET", api + f"/notes/shared/{shared_note_id}")
+	assert shared_note["id"] == shared_note_id
+	assert shared_note["title"] == "bridgette-shared-adr"
+	assert shared_note["readonly"] is True
+	assert shared_note["content"] == shared_note_content.decode()
+	assert base64.b64decode(shared_note["content_base64"]) == shared_note_content
+	assert shared_note["etag"] == '"sha256:' + shared_note["sha256"] + '"'
+
+	admin_note_path = "/remote.php/dav/files/admin/Documents/bridgette-owner-note.md"
+	status, _, _ = raw_request("PUT", admin_note_path, b"# Owner-local note\n")
+	assert status in {201, 204}, status
+	admin_note_id = webdav_file_id("admin", "Documents/bridgette-owner-note.md")
+	call("GET", api + f"/notes/shared/{admin_note_id}", expected=404)
+
+	status, _, _ = raw_request(
+		"PUT",
+		owner_root + "/Notes/bridgette-shared-report.pdf",
+		b"%PDF-1.4\nnot a note\n",
+		username="reviewer",
+		extra_headers={"Content-Type": "application/pdf"},
+	)
+	assert status in {201, 204}, status
+	shared_pdf_id = webdav_file_id("reviewer", "Notes/bridgette-shared-report.pdf")
+	share_file("reviewer", "Notes/bridgette-shared-report.pdf", "admin")
+	call("GET", api + f"/notes/shared/{shared_pdf_id}", expected=404)
+	call("GET", api + "/notes/shared/2147483647", expected=404)
+
+	status, _, _ = raw_request("MKCOL", owner_root + "/Notes/bridgette-excluded-shared", username="reviewer")
+	assert status in {201, 405}, status
+	status, _, _ = raw_request(
+		"PUT",
+		owner_root + "/Notes/bridgette-excluded-shared/source-note.md",
+		b"# Excluded shared note\n",
+		username="reviewer",
+		extra_headers={"Content-Type": "text/markdown"},
+	)
+	assert status in {201, 204}, status
+	share_file("reviewer", "Notes/bridgette-excluded-shared", "admin")
 
 	books = call("GET", api + "/contacts/addressbooks")
 	assert any(book["uri"] == "contacts" for book in books)

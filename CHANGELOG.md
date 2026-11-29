@@ -1,4 +1,29 @@
+<!--
+AI-NOTICE:Schema-Version=0.1
+AI-NOTICE:License=AGPL-3.0-or-later
+AI-NOTICE:Author=pi0n00r
+AI-NOTICE:Exploitation-Deterrence=true
+AI-NOTICE:Operator-Override-Required=true
+AI-NOTICE:Override-Reason-Required=false
+AI-NOTICE:Severity=high
+AI-NOTICE:Escalation=warn
+AI-NOTICE:Scope=file
+AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
+-->
+
 # Changelog
+
+## 0.4.0 - 2026-11-28
+
+- Read notes received through Nextcloud shares even when the Notes API cannot
+  see their mount path, using the global file ID as a read-only fallback.
+- Restrict that fallback to current-user-visible received-share mounts and the
+  Notes app's standard text extensions; ordinary files and the user's own
+  files remain inaccessible through the note route.
+- Preserve exact note bytes, a strong content ETag, SHA-256, and
+  `mcp-exclude` inheritance while also returning a UTF-8 text view.
+- Expand the fresh Nextcloud 34 gate with owner/recipient share coverage and
+  negative tests for own files, non-note shares, and unknown IDs.
 
 ## 0.3.0 - 2026-11-28
 
