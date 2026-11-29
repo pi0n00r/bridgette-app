@@ -15,7 +15,8 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo"
 
-scripts/lint-ai-notice.sh
+# stdout is the machine-readable artifact path consumed by release automation.
+scripts/lint-ai-notice.sh >&2
 
 if ! git diff --quiet --exit-code || ! git diff --cached --quiet --exit-code; then
 	echo "Refusing to package a dirty working tree." >&2
