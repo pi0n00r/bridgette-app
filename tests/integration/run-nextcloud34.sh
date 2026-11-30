@@ -14,6 +14,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 app_root=$(cd "${BRIDGETTE_APP_ROOT:-$repo}" && pwd)
+app_version=$(php -r '$xml=simplexml_load_file($argv[1]); if ($xml === false) { exit(2); } echo (string)$xml->version;' "$app_root/appinfo/info.xml")
 image=${NEXTCLOUD_IMAGE:-nextcloud:34-apache}
 database=${NEXTCLOUD_DATABASE:-sqlite}
 database_image=${NEXTCLOUD_DATABASE_IMAGE:-postgres:17-alpine}
@@ -152,6 +153,7 @@ BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \
 BRIDGETTE_TEST_HOST="nextcloud.test" \
 	BRIDGETTE_TEST_DATABASE="$database" \
+	BRIDGETTE_TEST_VERSION="$app_version" \
 	python3 "$repo/tests/integration/verify.py"
 BRIDGETTE_TEST_URL="http://127.0.0.1:$port" \
 BRIDGETTE_TEST_PASSWORD="$password" \

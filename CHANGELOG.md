@@ -13,6 +13,16 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.4.1 - 2026-11-30
+
+- Publish the first Nextcloud App Store release with the issued Bridgette code
+  signing certificate.
+- Correct the public technical contact address to `gary@ibajaj.com`.
+- Extend the compatibility gate through PHP 8.5, matching Nextcloud 34's
+  supported PHP range.
+- No runtime behavior changed from 0.4.0; the 0.4.0 GitHub package was not
+  published through the Nextcloud App Store.
+
 ## 0.4.0 - 2026-11-28
 
 - Read notes received through Nextcloud shares even when the Notes API cannot

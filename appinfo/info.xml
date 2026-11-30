@@ -34,9 +34,9 @@ Nextcloud user, inherit the user's permissions and Bridgette's mcp-exclude tag
 guard, and do not send data to an external service. Bridgette does not run a
 second MCP server or replace Context Agent's broader tool catalog.
 ]]></description>
-  <version>0.4.0</version>
+  <version>0.4.1</version>
   <licence>agpl</licence>
-  <author mail="gary@bajaj.com">Gary Bajaj</author>
+  <author mail="gary@ibajaj.com">Gary Bajaj</author>
   <namespace>Bridgette</namespace>
   <category>tools</category>
   <category>ai</category>
