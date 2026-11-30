@@ -19,22 +19,35 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
   <id>bridgette</id>
   <name>Bridgette</name>
-  <summary>Lossless Nextcloud tools for Assistant and Context Agent</summary>
+  <summary>Safer, complete Nextcloud actions for Assistant and Context Agent</summary>
   <description><![CDATA[
-Bridgette is for Nextcloud operators who use Assistant and Context Agent but
-need agent actions to preserve DAV data and reject stale writes. It adds a
-small, curated OpenAPI surface for byte-preserving CardDAV contact patches,
-guarded CalDAV events and recurrence-correct task completion, strong-ETag file
-writes, complete file and Deck reads, and read-only access to received shared
-notes that the Notes API cannot see.
+Bridgette helps Nextcloud operators trust AI-assisted work with important data.
+It gives Nextcloud Assistant and Context Agent a focused set of safer, more
+complete actions for files, contacts, calendars, tasks, Deck boards, and shared
+notes. Install it when ordinary agent tools are too broad, return only a
+preview, or could overwrite a newer human change.
 
-Context Agent discovers Bridgette through OCS API Viewer and exposes these
-operations over its existing MCP endpoint. Calls run as the signed-in
-Nextcloud user, inherit the user's permissions and Bridgette's mcp-exclude tag
-guard, and do not send data to an external service. Bridgette does not run a
-second MCP server or replace Context Agent's broader tool catalog.
+Typical uses include:
+- changing a contact without dropping its photo, notes, or phone metadata;
+- completing one occurrence of a repeating task without damaging the series;
+- editing a file only if nobody changed it after the agent read it;
+- reviewing every item in a folder or Deck board, including archived cards;
+- reading a note shared with the user even when it sits outside their Notes
+  folder.
+
+Bridgette is a regular Nextcloud app. It sits beside Context Agent rather than
+replacing it or running another MCP server. OCS API Viewer tells Context Agent
+which Bridgette operations are available. Assistant and external AI clients
+connected through MCP then use them through Context Agent's existing
+connection.
+
+Every call runs as the signed-in Nextcloud user, follows that user's
+permissions and Bridgette's mcp-exclude tag boundary, and keeps data inside
+Nextcloud. Bridgette complements Context Agent's broad catalog with
+high-fidelity actions for workflows where completeness, concurrency protection,
+and lossless updates matter.
 ]]></description>
-  <version>0.4.1</version>
+  <version>0.4.2</version>
   <licence>agpl</licence>
   <author mail="gary@ibajaj.com">Gary Bajaj</author>
   <namespace>Bridgette</namespace>

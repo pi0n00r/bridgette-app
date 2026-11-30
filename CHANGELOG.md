@@ -13,6 +13,15 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.4.2 - 2026-11-30
+
+- Rewrite the App Store summary and description in operator-facing language.
+- Explain what Bridgette does, where it fits beside Assistant and Context
+  Agent, and how Context Agent discovers and exposes its operations.
+- Add concrete use cases for contacts, recurring tasks, guarded file changes,
+  complete file and Deck reviews, and received shared notes.
+- No runtime behavior changed from 0.4.1.
+
 ## 0.4.1 - 2026-11-30
 
 - Publish the first Nextcloud App Store release with the issued Bridgette code
