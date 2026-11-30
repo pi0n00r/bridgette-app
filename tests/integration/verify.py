@@ -28,6 +28,7 @@ PASSWORD = os.environ["BRIDGETTE_TEST_PASSWORD"]
 AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
 DATABASE = os.environ.get("BRIDGETTE_TEST_DATABASE", "sqlite")
+VERSION = os.environ["BRIDGETTE_TEST_VERSION"]
 NATIVE_CONTENTION_STATUSES = {204, 409, 412, 423} | ({500} if DATABASE == "sqlite" else set())
 
 
@@ -138,7 +139,7 @@ def main() -> None:
 		"id": "bridgette",
 		"specs": ["bridgette"],
 		"name": "Bridgette",
-		"version": "0.4.0",
+		"version": VERSION,
 		"always_enabled": False,
 	}]
 	spec = call("GET", "/index.php/apps/ocs_api_viewer/apps/bridgette", ocs=True)
