@@ -18,6 +18,8 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 - Publish the first Nextcloud App Store release with the issued Bridgette code
   signing certificate.
 - Correct the public technical contact address to `gary@ibajaj.com`.
+- Extend the compatibility gate through PHP 8.5, matching Nextcloud 34's
+  supported PHP range.
 - No runtime behavior changed from 0.4.0; the 0.4.0 GitHub package was not
   published through the Nextcloud App Store.
 
