@@ -15,7 +15,7 @@
   "info": {
     "title": "Bridgette",
     "version": "0.4.0",
-    "description": "Curated, current-user Nextcloud operations with lossless data handling and ETag guards.",
+    "description": "Current-user Nextcloud operations for full listings, version-checked writes, and byte-preserving contact changes.",
     "license": {"name": "AGPL-3.0-or-later"}
   },
   "components": {
@@ -221,7 +221,7 @@
             }
           }
         },
-        "responses": {"200": {"description": "Verified lossless patch"}, "412": {"description": "Stale ETag"}}
+        "responses": {"200": {"description": "Verified patch preserving untouched vCard bytes"}, "412": {"description": "Stale ETag"}}
       },
       "delete": {
         "operationId": "deleteContact",

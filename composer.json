@@ -1,6 +1,6 @@
 {
   "name": "pi0n00r/bridgette-app",
-  "description": "High-fidelity Nextcloud operations for Context Agent",
+  "description": "Let Nextcloud Assistant do real work without missing items or erasing recent changes",
   "type": "project",
   "license": "AGPL-3.0-or-later",
   "require": {

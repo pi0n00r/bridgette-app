@@ -11,10 +11,10 @@ AI-NOTICE:Scope=file
 AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 -->
 
-# Personal Edition parity gate
+# Compatibility and regression gates
 
-The original Personal Edition stays available until all gates below pass on the
-same candidate release.
+A release candidate must pass all gates below. Unit tests alone are not a
+complete compatibility signal.
 
 ## Bridgette-owned behavior
 
@@ -58,7 +58,7 @@ same candidate release.
      open, done, archived, or all partition.
    - Archived cards are merged from Deck's archived endpoint rather than being
      silently omitted from all.
-   - Label and assignee filters preserve Personal Edition behavior.
+   - Label and assignee filters preserve the established behavior.
    - Exact card reads verify board and stack identity and return the card ETag.
 
 ## Context Agent-owned behavior
@@ -66,16 +66,16 @@ same candidate release.
 Context Agent remains responsible for MCP v2 transport, authentication,
 per-user execution, Assistant chat, action confirmation, and general Deck
 mutation tools. Bridgette adds only the complete and ETag-sensitive Deck read
-contracts needed for Personal Edition retirement. The fresh-stack contract
-gate installs the Deck release for Nextcloud 34 and exercises both surfaces.
+contracts. The fresh-stack contract gate installs a compatible Deck release
+and exercises both surfaces.
 
 ## Release acceptance
 
 - PHP lint and unit suite pass.
 - `openapi.json` generates exactly the expected unique Context Agent tools.
-- Fresh Nextcloud 34 installs and enables the packaged app.
-- The compatible Deck 1.18 release passes the Context Agent-owned contract
-  workflow on that same fresh Nextcloud instance.
+- Fresh Nextcloud 34 and 35 instances install and enable the packaged app.
+- A compatible Deck release passes the Context Agent-owned contract workflow
+  on each supported Nextcloud major.
 - Authenticated API integration exercises all read/write/delete paths and stale
   ETag refusals.
 - Concurrent Bridgette and native CardDAV/CalDAV replacements never produce
@@ -85,22 +85,20 @@ gate installs the Deck release for Nextcloud 34 and exercises both surfaces.
 - OCS API Viewer exposes Bridgette's default spec.
 - Context Agent detects Bridgette, an administrator enables it, and all 22 tools
   execute as the signed-in user.
-- The Personal Edition regression corpus passes against the combined Context
-  Agent plus Bridgette App stack.
+- The standalone regression corpus passes against the combined Context Agent
+  plus Bridgette App stack.
 - A release tarball is reproducible and passes the Nextcloud app checker.
 
 The fresh-install application gate can be repeated with:
 
 ```sh
-tests/integration/run-nextcloud34.sh
-NEXTCLOUD_ENCRYPTION=1 tests/integration/run-nextcloud34.sh
-NEXTCLOUD_DATABASE=pgsql tests/integration/run-nextcloud34.sh
+NEXTCLOUD_MAJOR=34 tests/integration/run-nextcloud.sh
+NEXTCLOUD_MAJOR=35 tests/integration/run-nextcloud.sh
+NEXTCLOUD_MAJOR=34 NEXTCLOUD_ENCRYPTION=1 tests/integration/run-nextcloud.sh
+NEXTCLOUD_MAJOR=35 NEXTCLOUD_DATABASE=pgsql tests/integration/run-nextcloud.sh
 ```
 
 To verify the release archive instead of the working tree, extract it and set
 `BRIDGETTE_APP_ROOT` to the extracted `bridgette` directory. CI uses that path,
-so its Nextcloud 34 job tests the distributable package rather than untracked
-development files.
-
-Only after those checks may the Personal Edition source be archived. The
-multi-user edition is a separate retirement decision.
+so the Nextcloud 34 and 35 jobs test the distributable package rather than
+untracked development files.
