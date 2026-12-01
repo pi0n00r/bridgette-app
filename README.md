@@ -23,6 +23,10 @@ Bridgette through OCS API Viewer, then makes its operations available to
 Assistant and external AI clients through the existing MCP connection. Every
 call runs as the signed-in Nextcloud user and stays inside Nextcloud.
 
+For Nextcloud-only deployments, the App replaces running a separate, full MCP
+server. The standalone Bridgette MCP server remains available in Personal and
+Multi-user editions when a separate endpoint is needed.
+
 ## What you can ask it to do
 
 Use Bridgette when an agent needs to:

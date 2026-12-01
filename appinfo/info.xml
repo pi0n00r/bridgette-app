@@ -39,6 +39,10 @@ which Bridgette operations are available. Assistant and external AI clients
 connected through MCP then use them through Context Agent's existing
 connection.
 
+For Nextcloud-only deployments, the App replaces running a separate, full MCP
+server. The standalone Bridgette MCP server remains available in Personal and
+Multi-user editions when a separate endpoint is needed.
+
 Every call runs as the signed-in Nextcloud user, follows that user's
 permissions and Bridgette's mcp-exclude tag boundary, and keeps data inside
 Nextcloud. Use Bridgette when an assistant must inventory a whole folder or
