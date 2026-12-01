@@ -1,6 +1,6 @@
 {
   "name": "pi0n00r/bridgette-app",
-  "description": "Let Nextcloud Assistant do real work without missing items or erasing recent changes",
+  "description": "AI help for files, contacts, calendars, tasks, notes, and Deck without lost details",
   "type": "project",
   "license": "AGPL-3.0-or-later",
   "require": {

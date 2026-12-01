@@ -19,12 +19,13 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
   <id>bridgette</id>
   <name>Bridgette</name>
-  <summary>Let Nextcloud Assistant do real work without missing items or erasing recent changes</summary>
+  <summary>AI help for files, contacts, calendars, tasks, notes, and Deck without lost details</summary>
   <description><![CDATA[
-Bridgette is for people who want Nextcloud Assistant to do real work, such as
-organizing files, updating contacts, managing tasks, or reviewing a Deck board.
-It helps the assistant cover everything you asked for, keep the details already
-in your data, and avoid erasing a change made after the work began.
+Bridgette lets Nextcloud Assistant organize files and shared notes, update
+contacts without losing photos or extra fields, manage calendars and recurring
+tasks, and review whole Deck boards. It is for people who want AI to do real
+work in Nextcloud while covering everything requested and avoiding the loss of
+details or newer changes.
 
 Typical uses include:
 - changing a contact without dropping its photo, notes, or phone metadata;

@@ -13,10 +13,11 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Bridgette
 
-Bridgette is for people who want Nextcloud Assistant to do real work, such as
-organizing files, updating contacts, managing tasks, or reviewing a Deck board.
-It helps the assistant cover everything you asked for, keep the details already
-in your data, and avoid erasing a change made after the work began.
+Bridgette lets Nextcloud Assistant organize files and shared notes, update
+contacts without losing photos or extra fields, manage calendars and recurring
+tasks, and review whole Deck boards. It is for people who want AI to do real
+work in Nextcloud while covering everything requested and avoiding the loss of
+details or newer changes.
 
 Bridgette fits beside Assistant and Context Agent. It does not run another MCP
 server or replace Context Agent's broad tool catalog. Context Agent discovers
