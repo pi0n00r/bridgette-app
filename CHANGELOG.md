@@ -13,13 +13,16 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-01
 
 - Support Nextcloud 35 while retaining Nextcloud 34 compatibility.
 - Exercise packaged releases on both supported Nextcloud majors with SQLite,
   encrypted SQLite, and PostgreSQL.
 - Keep public compatibility documentation focused on product behavior and
   reproducible release gates.
+- Explain that the App replaces a full-blown standalone MCP server for
+  Nextcloud-only deployments, while Personal and Multi-user editions remain
+  available when a separate MCP endpoint is needed.
 
 ## 0.4.2 - 2026-11-30
 
