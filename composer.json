@@ -1,6 +1,6 @@
 {
   "name": "pi0n00r/bridgette-app",
-  "description": "AI help for files, contacts, calendars, tasks, notes, and Deck without lost details",
+  "description": "Files, contacts, calendars, tasks, notes, and Deck tools for Nextcloud Assistant",
   "type": "project",
   "license": "AGPL-3.0-or-later",
   "require": {
