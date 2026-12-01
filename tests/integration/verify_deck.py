@@ -10,7 +10,7 @@
 # AI-NOTICE:Scope=file
 # AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
-"""Exercise the Context Agent-owned Deck contract on Nextcloud 34."""
+"""Exercise the Context Agent-owned Deck contract on supported Nextcloud."""
 
 from __future__ import annotations
 

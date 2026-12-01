@@ -39,17 +39,29 @@ jobs:
       - run: composer lint
       - run: composer test
 
-  nextcloud-34:
+  nextcloud:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - database: sqlite
+          - nextcloud: 34
+            database: sqlite
             encryption: 0
-          - database: sqlite
+          - nextcloud: 34
+            database: sqlite
             encryption: 1
-          - database: pgsql
+          - nextcloud: 34
+            database: pgsql
+            encryption: 0
+          - nextcloud: 35
+            database: sqlite
+            encryption: 0
+          - nextcloud: 35
+            database: sqlite
+            encryption: 1
+          - nextcloud: 35
+            database: pgsql
             encryption: 0
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -62,9 +74,10 @@ jobs:
           test "$first" = "$(sha256sum "$archive")"
           mkdir -p /tmp/bridgette-package
           tar -xzf "$archive" -C /tmp/bridgette-package
-      - name: Test packaged app on Nextcloud 34
+      - name: Test packaged app on Nextcloud ${{ matrix.nextcloud }}
         env:
           BRIDGETTE_APP_ROOT: /tmp/bridgette-package/bridgette
+          NEXTCLOUD_MAJOR: ${{ matrix.nextcloud }}
           NEXTCLOUD_DATABASE: ${{ matrix.database }}
           NEXTCLOUD_ENCRYPTION: ${{ matrix.encryption }}
-        run: tests/integration/run-nextcloud34.sh
+        run: tests/integration/run-nextcloud.sh

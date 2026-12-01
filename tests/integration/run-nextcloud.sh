@@ -15,15 +15,24 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 app_root=$(cd "${BRIDGETTE_APP_ROOT:-$repo}" && pwd)
 app_version=$(php -r '$xml=simplexml_load_file($argv[1]); if ($xml === false) { exit(2); } echo (string)$xml->version;' "$app_root/appinfo/info.xml")
-image=${NEXTCLOUD_IMAGE:-nextcloud:34-apache}
+nextcloud_major=${NEXTCLOUD_MAJOR:-34}
+case "$nextcloud_major" in
+	34|35)
+		;;
+	*)
+		printf 'Unsupported NEXTCLOUD_MAJOR: %s\n' "$nextcloud_major" >&2
+		exit 2
+		;;
+esac
+image=${NEXTCLOUD_IMAGE:-nextcloud:${nextcloud_major}-apache}
 database=${NEXTCLOUD_DATABASE:-sqlite}
 database_image=${NEXTCLOUD_DATABASE_IMAGE:-postgres:17-alpine}
 encryption=${NEXTCLOUD_ENCRYPTION:-0}
 suffix="$$-${RANDOM}"
-container="bridgette-nc34-$suffix"
+container="bridgette-nc${nextcloud_major}-$suffix"
 database_container=""
-volume="bridgette-nc34-$suffix"
-network="bridgette-nc34-$suffix"
+volume="bridgette-nc${nextcloud_major}-$suffix"
+network="bridgette-nc${nextcloud_major}-$suffix"
 password=$(openssl rand -hex 18)
 database_password=$(openssl rand -hex 18)
 viewer_commit=e4e46e9233b3e2e840bd01e7b645fac3cf9523fa
@@ -135,7 +144,7 @@ docker exec "$container" chown www-data:www-data /var/www/html/custom_apps
 docker exec -u www-data "$container" php occ app:install deck >/dev/null
 deck_version=$(docker exec -u www-data "$container" php occ app:list --output=json \
 	| python3 -c 'import json,sys; print(json.load(sys.stdin)["enabled"].get("deck", ""))')
-[[ "$deck_version" == 1.18.* ]]
+[[ -n "$deck_version" ]]
 docker exec -e OC_PASS="$password" -u www-data "$container" php occ user:add \
 	--password-from-env --display-name 'Deck parity reviewer' reviewer >/dev/null
 viewer_tmp=$(mktemp -d /tmp/bridgette-ocs-viewer.XXXXXXXX)
@@ -204,4 +213,5 @@ curl --fail --silent --show-error \
 	"http://127.0.0.1:$port/index.php/apps/bridgette/api/v1/files/search" \
 	| jq -e '.total_found == 0 and (.results | length) == 0' >/dev/null
 
-printf 'Nextcloud 34 integration passed (%s, encryption=%s)\n' "$database" "$encryption"
+printf 'Nextcloud %s integration passed (%s, encryption=%s, deck=%s)\n' \
+	"$nextcloud_major" "$database" "$encryption" "$deck_version"

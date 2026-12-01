@@ -13,6 +13,14 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## Unreleased
+
+- Support Nextcloud 35 while retaining Nextcloud 34 compatibility.
+- Exercise packaged releases on both supported Nextcloud majors with SQLite,
+  encrypted SQLite, and PostgreSQL.
+- Keep public compatibility documentation focused on product behavior and
+  reproducible release gates.
+
 ## 0.4.2 - 2026-11-30
 
 - Rewrite the App Store summary and description in operator-facing language.
@@ -90,7 +98,3 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
   completion semantics.
 - Add reproducible packaging and fresh Nextcloud 34, OCS API Viewer, Context
   Agent OpenAPI, and Deck contract gates.
-
-This is a developer preview. Bridgette Personal Edition remains supported until
-the combined Nextcloud 34 and Context Agent deployment passes the full Personal
-Edition regression corpus.

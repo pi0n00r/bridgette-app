@@ -10,7 +10,7 @@
 # AI-NOTICE:Scope=file
 # AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
-"""Exercise Bridgette against a fresh Nextcloud 34 instance."""
+"""Exercise Bridgette against a fresh supported Nextcloud instance."""
 
 from __future__ import annotations
 

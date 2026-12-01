@@ -13,10 +13,9 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Bridgette
 
-Bridgette is a regular Nextcloud app for operators who want AI-assisted work
-without trading away data fidelity or concurrency safety. It adds a focused set
-of safer, more complete actions for files, contacts, calendars, tasks, Deck
-boards, and shared notes.
+Bridgette lets Nextcloud Assistant find and edit files, update contacts without
+losing photos or custom fields, manage calendars and recurring tasks, read
+shared notes, and review entire Deck boards.
 
 Bridgette fits beside Assistant and Context Agent. It does not run another MCP
 server or replace Context Agent's broad tool catalog. Context Agent discovers
@@ -24,7 +23,11 @@ Bridgette through OCS API Viewer, then makes its operations available to
 Assistant and external AI clients through the existing MCP connection. Every
 call runs as the signed-in Nextcloud user and stays inside Nextcloud.
 
-## Common operator use cases
+For Nextcloud-only deployments, the App replaces running a separate, full MCP
+server. The standalone Bridgette MCP server remains available in Personal and
+Multi-user editions when a separate endpoint is needed.
+
+## What you can ask it to do
 
 Use Bridgette when an agent needs to:
 
@@ -41,11 +44,13 @@ Use Bridgette when an agent needs to:
 - read a received shared note even when Nextcloud mounted it outside the user's
   Notes folder.
 
-## Why it exists
+## The problem it solves
 
-The normal Context Agent tools cover broad Nextcloud use, including Deck.
-Bridgette adds only the operations where the Personal Edition proved that a
-generic implementation can lose data or overwrite concurrent changes:
+Context Agent connects Assistant and external AI clients to Nextcloud and
+covers broad everyday use, including Deck. Some housekeeping jobs need more:
+a folder or board may otherwise be shown only in part, saving a contact may
+drop details, and editing a file or task may undo a newer change. Bridgette
+gives Assistant purpose-built actions for those jobs:
 
 - file reads and writes with excluded-tag checks, strong ETags, and byte-level
   verification;
@@ -72,7 +77,7 @@ write-permission semantics have dedicated integration coverage.
 
 ## Requirements
 
-- Nextcloud 34
+- Nextcloud 34 or 35
 - Nextcloud Context Agent 2.12 or later
 - OCS API Viewer
 
@@ -90,10 +95,11 @@ composer test
 ```
 
 The Docker integration harness is documented in the
-[Personal Edition parity gate](https://github.com/pi0n00r/bridgette-app/blob/main/docs/parity.md). Passing unit tests is not sufficient to
-retire Bridgette Personal Edition; the Nextcloud 34 and Context Agent parity
-gates must pass as well. Bridgette calls the installed Deck app's own services;
-it does not reimplement Deck storage or run a second MCP service.
+[compatibility and regression gates](https://github.com/pi0n00r/bridgette-app/blob/main/docs/parity.md).
+Release acceptance covers supported Nextcloud versions and Context Agent
+integration in addition to unit tests. Bridgette calls the installed Deck
+app's own services; it does not reimplement Deck storage or run a second MCP
+service.
 
 ## License
 

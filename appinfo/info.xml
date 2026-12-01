@@ -19,13 +19,11 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
   <id>bridgette</id>
   <name>Bridgette</name>
-  <summary>Safer, complete Nextcloud actions for Assistant and Context Agent</summary>
+  <summary>Files, contacts, calendars, tasks, notes, and Deck tools for Nextcloud Assistant</summary>
   <description><![CDATA[
-Bridgette helps Nextcloud operators trust AI-assisted work with important data.
-It gives Nextcloud Assistant and Context Agent a focused set of safer, more
-complete actions for files, contacts, calendars, tasks, Deck boards, and shared
-notes. Install it when ordinary agent tools are too broad, return only a
-preview, or could overwrite a newer human change.
+Bridgette lets Nextcloud Assistant find and edit files, update contacts without
+losing photos or custom fields, manage calendars and recurring tasks, read
+shared notes, and review entire Deck boards.
 
 Typical uses include:
 - changing a contact without dropping its photo, notes, or phone metadata;
@@ -41,11 +39,16 @@ which Bridgette operations are available. Assistant and external AI clients
 connected through MCP then use them through Context Agent's existing
 connection.
 
+For Nextcloud-only deployments, the App replaces running a separate, full MCP
+server. The standalone Bridgette MCP server remains available in Personal and
+Multi-user editions when a separate endpoint is needed.
+
 Every call runs as the signed-in Nextcloud user, follows that user's
 permissions and Bridgette's mcp-exclude tag boundary, and keeps data inside
-Nextcloud. Bridgette complements Context Agent's broad catalog with
-high-fidelity actions for workflows where completeness, concurrency protection,
-and lossless updates matter.
+Nextcloud. Use Bridgette when an assistant must inventory a whole folder or
+Deck board, edit only the version it actually read, change a contact without
+stripping fields, update one occurrence of a recurring task, or read a note
+shared outside the usual Notes folder.
 ]]></description>
   <version>0.4.2</version>
   <licence>agpl</licence>
@@ -57,6 +60,6 @@ and lossless updates matter.
   <bugs>https://github.com/pi0n00r/bridgette-app/issues</bugs>
   <repository type="git">https://github.com/pi0n00r/bridgette-app.git</repository>
   <dependencies>
-    <nextcloud min-version="34" max-version="34"/>
+    <nextcloud min-version="34" max-version="35"/>
   </dependencies>
 </info>

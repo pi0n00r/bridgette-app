@@ -1,6 +1,6 @@
 {
   "name": "pi0n00r/bridgette-app",
-  "description": "High-fidelity Nextcloud operations for Context Agent",
+  "description": "Files, contacts, calendars, tasks, notes, and Deck tools for Nextcloud Assistant",
   "type": "project",
   "license": "AGPL-3.0-or-later",
   "require": {
