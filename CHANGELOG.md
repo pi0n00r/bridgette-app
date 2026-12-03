@@ -13,6 +13,12 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.5.2 - 2026-12-03
+
+- Report a VTODO without an explicit `STATUS` as `NEEDS-ACTION`, matching the
+  unfinished state represented by CalDAV clients and preventing complete task
+  inventories from being rejected as an unknown lifecycle state.
+
 ## 0.5.1 - 2026-12-03
 
 - Prove that calendar URIs containing a literal percent sign round-trip through

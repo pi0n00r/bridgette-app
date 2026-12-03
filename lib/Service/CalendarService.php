@@ -209,7 +209,9 @@ final class CalendarService {
 				$result['summary'] = isset($primary->SUMMARY) ? (string)$primary->SUMMARY : null;
 				$result['dtstart'] = isset($primary->DTSTART) ? (string)$primary->DTSTART : null;
 				$result['due'] = isset($primary->DUE) ? (string)$primary->DUE : null;
-				$result['status'] = isset($primary->STATUS) ? (string)$primary->STATUS : null;
+				$result['status'] = isset($primary->STATUS)
+					? (string)$primary->STATUS
+					: ($primary->name === 'VTODO' ? 'NEEDS-ACTION' : null);
 				$result['percent_complete'] = isset($primary->{'PERCENT-COMPLETE'}) ? (int)(string)$primary->{'PERCENT-COMPLETE'} : null;
 				$result['recurring'] = isset($primary->RRULE);
 				$result['override_count'] = count(array_filter($components, static fn ($candidate): bool => isset($candidate->{'RECURRENCE-ID'})));
