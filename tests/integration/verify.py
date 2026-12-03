@@ -417,7 +417,9 @@ def main() -> None:
 	object_path = api + "/calendars/personal/objects/bridgette-integration.ics"
 	calendar_object = call("POST", object_path, {"icalendarBase64": base64.b64encode(ics).decode()}, 201)
 	object_listing = call("GET", api + "/calendars/personal/objects?component=vtodo")
-	assert any(item["uri"] == "bridgette-integration.ics" for item in object_listing["objects"])
+	listed_todo = next(item for item in object_listing["objects"]
+		if item["uri"] == "bridgette-integration.ics")
+	assert listed_todo["status"] == "NEEDS-ACTION", listed_todo
 	completed = call("POST", object_path + "/complete-todo", {
 		"etag": calendar_object["etag"],
 		"recurrenceId": "20261128T130000",
