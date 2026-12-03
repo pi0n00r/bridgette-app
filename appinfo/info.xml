@@ -50,7 +50,7 @@ Deck board, edit only the version it actually read, change a contact without
 stripping fields, update one occurrence of a recurring task, or read a note
 shared outside the usual Notes folder.
 ]]></description>
-  <version>0.5.0</version>
+  <version>0.5.1</version>
   <licence>agpl</licence>
   <author mail="gary@ibajaj.com">Gary Bajaj</author>
   <namespace>Bridgette</namespace>
