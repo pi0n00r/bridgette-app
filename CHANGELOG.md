@@ -13,6 +13,13 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.5.1 - 2026-12-03
+
+- Prove that calendar URIs containing a literal percent sign round-trip through
+  the packaged App without being decoded twice.
+- Retain the native Nextcloud calendar backend and exact stored URI matching;
+  no production behavior changes from 0.5.0.
+
 ## 0.5.0 - 2026-12-01
 
 - Support Nextcloud 35 while retaining Nextcloud 34 compatibility.

@@ -487,6 +487,54 @@ def main() -> None:
 	assert status == 204, status
 	call("GET", native_calendar_api, expected=404)
 
+	# A calendar URI may itself contain percent-encoded-looking text. The App
+	# receives the route parameter after one URL-decoding pass and must match the
+	# literal stored URI rather than decoding it a second time.
+	percent_calendar = "bridgette+Import+%28parity%29"
+	percent_calendar_segment = urllib.parse.quote(percent_calendar, safe="")
+	percent_calendar_dav = "/remote.php/dav/calendars/admin/" + percent_calendar_segment + "/"
+	mkcalendar = b'''<?xml version="1.0" encoding="utf-8"?>
+<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:set><d:prop><d:displayname>Bridgette percent parity</d:displayname>
+  <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+  </d:prop></d:set>
+</c:mkcalendar>'''
+	status, _, _ = raw_request(
+		"MKCALENDAR",
+		percent_calendar_dav,
+		mkcalendar,
+		extra_headers={"Content-Type": "application/xml"},
+	)
+	assert status == 201, status
+	percent_object_uri = "literal-percent.ics"
+	percent_object_api = (
+		api + "/calendars/" + percent_calendar_segment + "/objects/" + percent_object_uri
+	)
+	percent_ics = (
+		"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bridgette parity//EN\r\n"
+		"BEGIN:VEVENT\r\nUID:bridgette-literal-percent\r\nDTSTART:20261203T150000Z\r\n"
+		"SUMMARY:Literal percent calendar\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	).encode()
+	try:
+		listed = call("GET", api + "/calendars")
+		assert any(item["uri"] == percent_calendar for item in listed), listed
+		created = call(
+			"POST",
+			percent_object_api,
+			{"icalendarBase64": base64.b64encode(percent_ics).decode()},
+			201,
+		)
+		assert created["calendar"] == percent_calendar, created
+		read_back = call("GET", percent_object_api)
+		assert base64.b64decode(read_back["icalendar_base64"]) == percent_ics
+		call(
+			"DELETE",
+			percent_object_api + "?etag=" + urllib.parse.quote(read_back["etag"]),
+		)
+	finally:
+		status, _, _ = raw_request("DELETE", percent_calendar_dav)
+		assert status in {204, 404}, status
+
 	print(json.dumps({"operations": len(operations), "status": "passed"}, sort_keys=True))
 
 
