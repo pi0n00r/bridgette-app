@@ -81,10 +81,25 @@ write-permission semantics have dedicated integration coverage.
 - Nextcloud Context Agent 2.12 or later
 - OCS API Viewer
 
-Install Bridgette as a normal app, enable it, then let a user open Context Agent
-once so it detects the app. An administrator must explicitly enable Bridgette
-under Context Agent's OpenAPI app settings before its operations become MCP
-tools.
+## Set up Bridgette tools
+
+1. As a Nextcloud administrator, install and enable Context Agent, OCS API
+   Viewer, and Bridgette from **Apps**.
+2. Have a user who can access Bridgette start a Nextcloud Assistant chat using
+   Context Agent, or connect to Context Agent through an existing authorized
+   MCP client and request its tool list. Context Agent discovers OpenAPI apps
+   when it loads tools for a user; installing Bridgette alone does not add them.
+3. Return to **Administration settings > Artificial intelligence > Context
+   Agent**. Under **Offer the APIs of these apps as tools**, check **Bridgette
+   (bridgette)** and save. If Bridgette is not listed, confirm all three apps
+   are enabled, repeat step 2, then refresh the settings page.
+4. Start a new Assistant chat or reconnect the MCP client, then check its tool
+   list for Bridgette operations. Calls run with the signed-in user's Nextcloud
+   permissions. An MCP client also needs its own authorized Context Agent
+   connection; enabling the checkbox does not create one.
+
+An administrator must explicitly check Bridgette in this setting. Discovery
+alone does not enable its operations as MCP tools.
 
 ## Development
 

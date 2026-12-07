@@ -25,6 +25,19 @@ Bridgette lets Nextcloud Assistant find and edit files, update contacts without
 losing photos or custom fields, manage calendars and recurring tasks, read
 shared notes, and review entire Deck boards.
 
+To make Bridgette's operations available to Assistant or an MCP client:
+1. An administrator installs and enables Context Agent, OCS API Viewer, and
+   Bridgette from Apps.
+2. A user with access to Bridgette starts an Assistant chat using Context Agent,
+   or requests its tool list through an existing authorized MCP connection.
+   This lets Context Agent detect the app.
+3. The administrator opens Administration settings > Artificial intelligence >
+   Context Agent, checks Bridgette (bridgette) under "Offer the APIs of these
+   apps as tools", and saves. If it is not listed, repeat step 2 and refresh.
+4. Start a new Assistant chat or reconnect the MCP client, then check its tool
+   list for Bridgette operations. The client still needs its own authorized
+   Context Agent connection. Detection alone does not enable the tools.
+
 Typical uses include:
 - changing a contact without dropping its photo, notes, or phone metadata;
 - completing one occurrence of a repeating task without damaging the series;
@@ -52,7 +65,7 @@ shared outside the usual Notes folder.
 ]]></description>
   <version>0.5.2</version>
   <licence>agpl</licence>
-  <author mail="gary@ibajaj.com">Gary Bajaj</author>
+  <author>pi0n00r</author>
   <namespace>Bridgette</namespace>
   <category>tools</category>
   <category>ai</category>
