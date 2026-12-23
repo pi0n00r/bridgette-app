@@ -63,7 +63,7 @@ Deck board, edit only the version it actually read, change a contact without
 stripping fields, update one occurrence of a recurring task, or read a note
 shared outside the usual Notes folder.
 ]]></description>
-  <version>0.5.2</version>
+  <version>0.5.3</version>
   <licence>agpl</licence>
   <author>pi0n00r</author>
   <namespace>Bridgette</namespace>
