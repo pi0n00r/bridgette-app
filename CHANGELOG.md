@@ -13,6 +13,11 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.5.3 - 2026-12-23
+
+- Keep unexpected exception messages, file paths, and URLs out of Bridgette's
+  error log while preserving a stable error response for callers.
+
 ## 0.5.2 - 2026-12-03
 
 - Report a VTODO without an explicit `STATUS` as `NEEDS-ACTION`, matching the
@@ -50,7 +55,7 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 - Publish the first Nextcloud App Store release with the issued Bridgette code
   signing certificate.
-- Correct the public technical contact address to `gary@ibajaj.com`.
+- Correct the public technical contact route to the project's GitHub issue tracker.
 - Extend the compatibility gate through PHP 8.5, matching Nextcloud 34's
   supported PHP range.
 - No runtime behavior changed from 0.4.0; the 0.4.0 GitHub package was not

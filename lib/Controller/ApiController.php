@@ -43,7 +43,7 @@ abstract class ApiController extends Controller {
 				'message' => $exception->getMessage(),
 			], $exception->getHttpStatus());
 		} catch (\Throwable $exception) {
-			$this->logger->error('Bridgette request failed', ['exception' => $exception]);
+			$this->logger->error('Bridgette request failed', ['exception_class' => $exception::class]);
 			return new DataResponse([
 				'error' => 'internal_error',
 				'message' => 'The operation could not be completed.',
