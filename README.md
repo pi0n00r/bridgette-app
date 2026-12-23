@@ -101,6 +101,10 @@ write-permission semantics have dedicated integration coverage.
 An administrator must explicitly check Bridgette in this setting. Discovery
 alone does not enable its operations as MCP tools.
 
+For MCP clients that require a local stdio process rather than direct Streamable
+HTTP (or enforce a 64-character prefixed tool-name cap), see the optional
+client-side bridge in [docs/mcp-bridge.md](docs/mcp-bridge.md).
+
 ## Development
 
 ```sh

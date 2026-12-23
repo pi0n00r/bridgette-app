@@ -26,7 +26,7 @@ mapfile -d '' -t files < <(
 		-type f \( -name '*.php' -o -name '*.py' -o -name '*.sh' -o -name '*.yml' -o -name '*.yaml' -o -name '*.xml' \) \
 		-print0 | sort -z
 )
-files+=(README.md CHANGELOG.md PROVENANCE.md docs/parity.md AI-NOTICE.md)
+files+=(README.md CHANGELOG.md PROVENANCE.md docs/parity.md docs/mcp-bridge.md AI-NOTICE.md)
 
 failures=0
 for file in "${files[@]}"; do

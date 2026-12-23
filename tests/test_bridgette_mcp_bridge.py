@@ -1,0 +1,232 @@
+# AI-NOTICE:Schema-Version=0.1
+# AI-NOTICE:License=AGPL-3.0-or-later
+# AI-NOTICE:Author=pi0n00r
+# AI-NOTICE:Exploitation-Deterrence=true
+# AI-NOTICE:Operator-Override-Required=true
+# AI-NOTICE:Override-Reason-Required=false
+# AI-NOTICE:Severity=high
+# AI-NOTICE:Escalation=warn
+# AI-NOTICE:Scope=file
+# AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
+"""Tests for scripts/bridgette-mcp-bridge.py."""
+
+from __future__ import annotations
+
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+BRIDGE = Path(__file__).resolve().parent.parent / "scripts" / "bridgette-mcp-bridge.py"
+
+
+class _MockMcpState:
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+        self.force_status: int | None = None
+        self.use_sse = False
+        self.tools: list[dict] | None = None
+
+
+def _make_handler(state: _MockMcpState):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt: str, *args) -> None:
+            return
+
+        def do_POST(self) -> None:
+            n = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(n) if n > 0 else b"{}"
+            obj = json.loads(raw.decode("utf-8"))
+            state.calls.append({
+                "path": self.path,
+                "auth": self.headers.get("Authorization", ""),
+                "sid": self.headers.get("Mcp-Session-Id", ""),
+                "method": obj.get("method"),
+                "params": obj.get("params"),
+            })
+            if state.force_status is not None:
+                self.send_response(state.force_status)
+                self.end_headers()
+                self.wfile.write(b"forced error")
+                return
+            if "id" not in obj:
+                self.send_response(202)
+                self.end_headers()
+                return
+            if obj.get("method") == "tools/list" and state.tools is not None:
+                reply = {"jsonrpc": "2.0", "id": obj["id"], "result": {"tools": [dict(t) for t in state.tools]}}
+            else:
+                reply = {
+                    "jsonrpc": "2.0",
+                    "id": obj["id"],
+                    "result": {"ok": True, "method": obj.get("method"), "params": obj.get("params")},
+                }
+            if state.use_sse:
+                body = f"event: message\ndata: {json.dumps(reply)}\n\n".encode("utf-8")
+                ctype = "text/event-stream"
+            else:
+                body = json.dumps(reply).encode("utf-8")
+                ctype = "application/json"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Mcp-Session-Id", "sess-bridgette-42")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    return Handler
+
+
+class BridgetteMcpBridgeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.state = _MockMcpState()
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(self.state))
+        self.thread = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.srv.server_address[1]
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env_file = Path(self.tmp.name) / "nc.env"
+        self.env_file.write_text(
+            f"NEXTCLOUD_URL=http://127.0.0.1:{self.port}\n"
+            "NEXTCLOUD_USER=alice\n"
+            "NEXTCLOUD_APP_PASSWORD=app-pw-123\n",
+            encoding="utf-8",
+        )
+
+    def tearDown(self) -> None:
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    def _run_bridge(self, lines: list[str], extra_env: dict[str, str] | None = None, use_env_file: bool = True) -> list[dict]:
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        if use_env_file:
+            env["BRIDGETTE_MCP_ENV_FILE"] = str(self.env_file)
+        if extra_env:
+            env.update(extra_env)
+        proc = subprocess.run(
+            [sys.executable, str(BRIDGE)],
+            input="\n".join(lines) + "\n",
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return [json.loads(ln) for ln in proc.stdout.split("\n") if ln.strip()]
+
+    def _load_bridge_mod(self):
+        spec = importlib.util.spec_from_file_location("bridgette_mcp_bridge_mod", str(BRIDGE))
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_json_and_sse_and_session_propagation(self) -> None:
+        reqs = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        ]
+        out = self._run_bridge(reqs)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(out[0]["result"]["method"], "initialize")
+        self.assertEqual(out[1]["result"]["method"], "tools/list")
+        expected_auth = "Basic " + base64.b64encode(b"alice:app-pw-123").decode("ascii")
+        self.assertEqual(self.state.calls[0]["auth"], expected_auth)
+        self.assertEqual(self.state.calls[2]["sid"], "sess-bridgette-42")
+
+        self.state.use_sse = True
+        out_sse = self._run_bridge([json.dumps({"jsonrpc": "2.0", "id": 9, "method": "tools/call"})])
+        self.assertEqual(out_sse[0]["id"], 9)
+        self.assertEqual(out_sse[0]["result"]["method"], "tools/call")
+
+    def test_missing_credentials_enters_standby_and_promotes_on_env_update(self) -> None:
+        empty_env = Path(self.tmp.name) / "empty.env"
+        empty_env.write_text(f"NEXTCLOUD_URL=http://127.0.0.1:{self.port}\nNEXTCLOUD_USER=alice\n", encoding="utf-8")
+        reqs = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "bridgette_bridge_status", "arguments": {}}}),
+        ]
+        out = self._run_bridge(reqs, extra_env={"BRIDGETTE_MCP_ENV_FILE": str(empty_env)}, use_env_file=False)
+        self.assertEqual(len(out), 3)
+        self.assertEqual([t["name"] for t in out[1]["result"]["tools"]], ["bridgette_bridge_status"])
+        payload = json.loads(out[2]["result"]["content"][0]["text"])
+        self.assertEqual(payload["status"], "standby")
+        self.assertEqual(payload["reason"], "missing_configuration")
+        self.assertFalse(out[2]["result"]["isError"])
+        self.assertEqual(len(self.state.calls), 0)
+
+        mod = self._load_bridge_mod()
+        old_env = os.environ.get("BRIDGETTE_MCP_ENV_FILE")
+        os.environ["BRIDGETTE_MCP_ENV_FILE"] = str(empty_env)
+        try:
+            cfg = mod._resolve_config()
+            self.assertEqual(cfg["standby_reason"], "missing_configuration")
+            empty_env.write_text(
+                f"NEXTCLOUD_URL=http://127.0.0.1:{self.port}\nNEXTCLOUD_USER=alice\nNEXTCLOUD_APP_PASSWORD=fresh-pw\n",
+                encoding="utf-8",
+            )
+            rep, sid = mod._forward_one(cfg, {"jsonrpc": "2.0", "id": 4, "method": "tools/list"}, "")
+            self.assertEqual((rep[0]["result"]["method"], len(self.state.calls), sid), ("tools/list", 1, "sess-bridgette-42"))
+        finally:
+            if old_env is None:
+                os.environ.pop("BRIDGETTE_MCP_ENV_FILE", None)
+            else:
+                os.environ["BRIDGETTE_MCP_ENV_FILE"] = old_env
+
+    def test_overlong_tool_names_aliased_and_reverse_mapped(self) -> None:
+        self.state.tools = [
+            {"name": "bridgette_listfiles", "description": "List files"},
+            {"name": "get_current_weather_for_coordinates", "description": "Weather by lat/lon"},
+            {"name": "get_public_transport_route_for_coordinates", "description": "Transit route"},
+            {"name": "bad.tool/name", "description": "Non-regex chars"},
+        ]
+        out = self._run_bridge([json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})])
+        tools = out[0]["result"]["tools"]
+        names = [t["name"] for t in tools]
+        self.assertEqual(names[0], "bridgette_listfiles")
+        for name in names:
+            self.assertLessEqual(len(name), 32)
+            self.assertRegex("mcp__example-nextcloud-server__" + name, r"^[a-zA-Z0-9_-]{1,64}$")
+        self.assertEqual(len(set(names)), 4)
+        self.assertIn("[upstream: get_current_weather_for_coordinates]", tools[1]["description"])
+        reqs = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": names[1], "arguments": {"lat": "43.6"}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": names[2], "arguments": {}}}),
+        ]
+        out2 = self._run_bridge(reqs)
+        self.assertEqual(out2[1]["result"]["params"]["name"], "get_current_weather_for_coordinates")
+        self.assertEqual(out2[2]["result"]["params"]["name"], "get_public_transport_route_for_coordinates")
+
+    def test_cold_tools_call_hydrates_alias_without_prior_list(self) -> None:
+        mod = self._load_bridge_mod()
+        self.state.tools = [{"name": "get_current_weather_for_coordinates", "description": "Weather"}]
+        alias = mod._alias_tool_name("get_current_weather_for_coordinates", 32)
+        out = self._run_bridge(
+            [json.dumps({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": alias, "arguments": {"lat": "1"}}})]
+        )
+        self.assertEqual(out[0]["result"]["params"]["name"], "get_current_weather_for_coordinates")
+        self.assertEqual([c["method"] for c in self.state.calls], ["tools/list", "tools/call"])
+
+    def test_max_tool_name_len_zero_disables_aliasing(self) -> None:
+        self.state.tools = [{"name": "get_public_transport_route_for_coordinates", "description": "Transit"}]
+        out = self._run_bridge(
+            [json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})],
+            extra_env={"BRIDGETTE_MCP_MAX_TOOL_NAME_LEN": "0"},
+        )
+        self.assertEqual(out[0]["result"]["tools"][0]["name"], "get_public_transport_route_for_coordinates")
+
+
+if __name__ == "__main__":
+    unittest.main()
