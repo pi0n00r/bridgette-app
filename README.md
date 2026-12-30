@@ -39,8 +39,8 @@ Use Bridgette when an agent needs to:
   read it;
 - enumerate a complete folder or search result instead of relying on a short
   preview;
-- review a complete Deck board, including archived cards, or read one exact
-  card with its current version marker;
+- review a complete Deck board, including archived cards, list due cards
+  across accessible boards, or read one exact card with its current version marker;
 - read a received shared note even when Nextcloud mounted it outside the user's
   Notes folder.
 
@@ -63,6 +63,8 @@ gives Assistant purpose-built actions for those jobs:
   together and can target an existing `RECURRENCE-ID` override;
 - compact complete-board and exact single-card Deck reads support workflows
   that require archived-card coverage or a card ETag;
+- a bounded due-date read lists open cards across the signed-in user's accessible
+  boards, ordered by due time and limited to 50 returned cards;
 - a received note can be read by its global file ID when Nextcloud mounted the
   share outside the recipient's Notes folder; this fallback is read-only and
   does not expose ordinary or owner-local files.

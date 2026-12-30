@@ -55,6 +55,17 @@ final class DeckController extends ApiController {
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	public function dueDateCards(
+		?string $dueBefore = null,
+		?string $dueAfter = null,
+		?string $assignedTo = null,
+		int $limit = 25,
+	): DataResponse {
+		return $this->respond(fn (): array => $this->deck->dueDateCards($dueBefore, $dueAfter, $assignedTo, $limit));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function readCard(int $boardId, int $stackId, int $cardId): DataResponse {
 		return $this->respond(fn (): array => $this->deck->readCard($boardId, $stackId, $cardId));
 	}

@@ -114,6 +114,19 @@
         "responses": {"200": {"description": "Verified replacement"}, "201": {"description": "Created file"}, "409": {"description": "Concurrent write or path conflict"}, "412": {"description": "Stale or missing ETag"}}
       }
     },
+    "/index.php/apps/bridgette/api/v1/deck/due-dates": {
+      "get": {
+        "operationId": "listDeckCardsByDueDate",
+        "summary": "List open cards due before a bound across current-user accessible Deck boards.",
+        "parameters": [
+          {"name": "dueBefore", "in": "query", "required": false, "schema": {"type": "string", "format": "date-time"}, "description": "Exclusive upper bound with UTC offset; defaults to now."},
+          {"name": "dueAfter", "in": "query", "required": false, "schema": {"type": "string", "format": "date-time"}, "description": "Inclusive lower bound with UTC offset."},
+          {"name": "assignedTo", "in": "query", "required": false, "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25}}
+        ],
+        "responses": {"200": {"description": "Earliest due cards, totals, and failed board IDs; at most 7500 bytes."}, "400": {"description": "Invalid bound or limit"}, "413": {"description": "Scan or response cap exceeded"}}
+      }
+    },
     "/index.php/apps/bridgette/api/v1/deck/{boardId}": {
       "get": {
         "operationId": "deckBoardOverview",

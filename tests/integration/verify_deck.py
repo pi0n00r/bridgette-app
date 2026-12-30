@@ -28,10 +28,10 @@ AUTH = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 HOST = os.environ.get("BRIDGETTE_TEST_HOST", "")
 
 
-def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False):
+def call(method: str, path: str, body=None, expected: int = 200, *, ocs: bool = False, user: str = 'admin'):
 	data = None if body is None else json.dumps(body).encode()
 	headers = {
-		"Authorization": "Basic " + AUTH,
+		"Authorization": "Basic " + base64.b64encode(f"{user}:{PASSWORD}".encode()).decode(),
 		"Content-Type": "application/json",
 		"OCS-APIRequest": "true",
 	}
@@ -57,6 +57,7 @@ def main() -> None:
 	api = "/index.php/apps/deck/api/v1.0"
 	board = call("POST", api + "/boards", {"title": "Bridgette parity", "color": "0082c9"})
 	board_id = board["id"]
+	second_board_id = None
 	label_id = board["labels"][0]["id"]
 
 	try:
@@ -125,6 +126,31 @@ def main() -> None:
 		assert exact["id"] == card_id and exact["stackId"] == inbox["id"]
 		assert exact["boardId"] == board_id and exact["ETag"]
 
+		# The Bridgette endpoint spans only boards visible to the current user.
+		second_board = call("POST", api + "/boards", {"title": "Second due board", "color": "0082c9"})
+		second_board_id = second_board["id"]
+		second_stack = call("POST", f"{api}/boards/{second_board_id}/stacks", {"title": "Inbox", "order": 0})
+		due_ids = []
+		for target_board, target_stack in ((board_id, inbox["id"]), (second_board_id, second_stack["id"])):
+			due_card = call("POST", f"{api}/boards/{target_board}/stacks/{target_stack}/cards", {
+				"title": "Due soon", "type": "plain", "order": 999,
+			})
+			updated_due = call("PUT", f"{api}/boards/{target_board}/stacks/{target_stack}/cards/{due_card['id']}", {
+				"title": "Due soon", "type": "plain", "owner": "admin",
+				"description": "", "order": due_card["order"],
+				"duedate": "2027-01-02T12:00:00+00:00", "done": None,
+			})
+			assert updated_due["duedate"]
+			due_ids.append(due_card["id"])
+		due_route = f"{bridgette}/due-dates"
+		range_query = "?dueAfter=2027-01-01T00%3A00%3A00Z&dueBefore=2027-01-03T00%3A00%3A00Z"
+		due_result = call("GET", due_route + range_query)
+		assert due_result["total"] == due_result["returned"] == 2, due_result
+		assert {item["id"] for item in due_result["cards"]} == set(due_ids), due_result
+		assert {item["boardId"] for item in due_result["cards"]} == {board_id, second_board_id}
+		assert call("GET", due_route + range_query, user="reviewer")["total"] == 0
+		assert call("GET", due_route + "?dueBefore=2027-01-03T00:00:00", expected=400)["error"] == "bad_request"
+
 		comments = f"/ocs/v2.php/apps/deck/api/v1.0/cards/{card_id}/comments"
 		comment = call("POST", comments + "?format=json", {"message": "Parity comment"}, ocs=True)
 		comment_id = comment["id"]
@@ -157,6 +183,8 @@ def main() -> None:
 		})
 		call("DELETE", f"{api}/boards/{board_id}/stacks/{done['id']}/cards/{card_id}")
 	finally:
+		if second_board_id is not None:
+			call("DELETE", f"{api}/boards/{second_board_id}")
 		call("DELETE", f"{api}/boards/{board_id}")
 
 	print(json.dumps({"deck": "passed", "version": DECK_VERSION}, sort_keys=True))

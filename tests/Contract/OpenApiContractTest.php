@@ -35,7 +35,7 @@ final class OpenApiContractTest extends TestCase {
 
 		self::assertSame([
 			'listFiles', 'searchFiles', 'createDirectory', 'readFile', 'writeFile',
-			'deckBoardOverview', 'readDeckCard', 'readSharedNote', 'listAddressBooks', 'listContacts',
+			'listDeckCardsByDueDate', 'deckBoardOverview', 'readDeckCard', 'readSharedNote', 'listAddressBooks', 'listContacts',
 			'readContact', 'createContact', 'replaceContact', 'patchContact', 'deleteContact',
 			'listCalendars', 'listCalendarObjects', 'readCalendarObject',
 			'createCalendarObject', 'replaceCalendarObject', 'deleteCalendarObject', 'completeTodo',

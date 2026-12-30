@@ -23,6 +23,7 @@ return [
 		['name' => 'files#createDirectory', 'url' => '/api/v1/files/directory', 'verb' => 'POST'],
 		['name' => 'files#read', 'url' => '/api/v1/files/content', 'verb' => 'GET'],
 		['name' => 'files#write', 'url' => '/api/v1/files/content', 'verb' => 'PUT'],
+		['name' => 'deck#dueDateCards', 'url' => '/api/v1/deck/due-dates', 'verb' => 'GET'],
 		['name' => 'deck#overview', 'url' => '/api/v1/deck/{boardId}', 'verb' => 'GET'],
 		['name' => 'deck#readCard', 'url' => '/api/v1/deck/{boardId}/stacks/{stackId}/cards/{cardId}', 'verb' => 'GET'],
 		['name' => 'files#readSharedNote', 'url' => '/api/v1/notes/shared/{fileId}', 'verb' => 'GET'],
