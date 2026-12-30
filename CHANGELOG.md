@@ -13,6 +13,16 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+- Add a current-user Deck due-date endpoint across accessible active boards.
+  Accept offset-aware ISO 8601 bounds, sort earliest first, and cap the board
+  scan, card scan, returned rows, and serialized response.
+- Verify the new route on Nextcloud 34 and 35 with cross-board and
+  inaccessible-board cases.
+- Keep Lance in the standalone server. Mail attachments require a separate
+  native Mail integration and are outside this App release.
+
 ## 0.5.3 - 2026-12-23
 
 - Keep unexpected exception messages, file paths, and URLs out of Bridgette's

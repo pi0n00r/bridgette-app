@@ -149,7 +149,7 @@ def main() -> None:
 		for method in ("get", "post", "put", "patch", "delete")
 		if method in item
 	]
-	assert len(operations) == len(set(operations)) == 22
+	assert len(operations) == len(set(operations)) == 23
 	call("PUT", api + "/files/content", {
 		"path": "Documents/cookie-must-not-land.txt",
 		"contentBase64": base64.b64encode(b"must not land").decode(),

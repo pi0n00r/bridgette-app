@@ -23,7 +23,7 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
   <description><![CDATA[
 Bridgette lets Nextcloud Assistant find and edit files, update contacts without
 losing photos or custom fields, manage calendars and recurring tasks, read
-shared notes, and review entire Deck boards.
+shared notes, review entire Deck boards, and list due cards across boards.
 
 To make Bridgette's operations available to Assistant or an MCP client:
 1. An administrator installs and enables Context Agent, OCS API Viewer, and
@@ -63,7 +63,7 @@ Deck board, edit only the version it actually read, change a contact without
 stripping fields, update one occurrence of a recurring task, or read a note
 shared outside the usual Notes folder.
 ]]></description>
-  <version>0.5.3</version>
+  <version>0.6.0</version>
   <licence>agpl</licence>
   <author>pi0n00r</author>
   <namespace>Bridgette</namespace>

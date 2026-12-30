@@ -88,6 +88,128 @@ final class DeckService {
 	}
 
 	/** @return array<string, mixed> */
+	public function dueDateCards(
+		?string $dueBefore = null,
+		?string $dueAfter = null,
+		?string $assignedTo = null,
+		int $limit = 25,
+	): array {
+		$this->assertDeckEnabled();
+		if ($limit < 1 || $limit > 50) {
+			throw ApiException::badRequest('Limit must be between 1 and 50.');
+		}
+		$before = $this->dueDateBound($dueBefore, 'dueBefore') ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$after = $this->dueDateBound($dueAfter, 'dueAfter');
+		if ($after !== null && $after >= $before) {
+			throw ApiException::badRequest('dueAfter must be earlier than dueBefore.');
+		}
+		// BoardService is scoped to the authenticated Nextcloud user.
+		$boards = Server::get(BoardService::class)->findAll(-1, false, false);
+		if (count($boards) > 100) {
+			throw ApiException::tooLarge('More than 100 accessible boards; narrow the board set before listing due dates.');
+		}
+		$stackService = Server::get(StackService::class);
+		$rows = [];
+		$failedBoardIds = [];
+		$scanned = 0;
+		foreach ($boards as $boardObject) {
+			$board = $this->arrayValue($boardObject);
+			$boardId = (int)($board['id'] ?? 0);
+			if ($boardId < 1 || (bool)($board['archived'] ?? false) || (int)($board['deletedAt'] ?? 0) > 0) {
+				continue;
+			}
+			try {
+				// Recheck permission through Deck before reading this board's cards.
+				Server::get(BoardService::class)->find($boardId, false);
+				$stacks = $stackService->findAll($boardId);
+			} catch (\Throwable) {
+				$failedBoardIds[] = $boardId;
+				continue;
+			}
+			foreach ($stacks as $stackObject) {
+				$stack = $this->arrayValue($stackObject);
+				foreach ($stack['cards'] ?? [] as $cardObject) {
+					if (++$scanned > 10000) {
+						throw ApiException::tooLarge('More than 10000 cards scanned; a bounded due-date listing is unavailable.');
+					}
+					$card = $this->arrayValue($cardObject);
+					if ((bool)($card['archived'] ?? false) || (int)($card['deletedAt'] ?? 0) > 0 || ($card['done'] ?? null) !== null) {
+						continue;
+					}
+					if ($assignedTo !== null && $assignedTo !== '' && !in_array($assignedTo, $this->assignedUsers($card), true)) {
+						continue;
+					}
+					$due = $this->cardDueDate($card['duedate'] ?? null);
+					if ($due === null || $due >= $before || ($after !== null && $due < $after)) {
+						continue;
+					}
+					$rows[] = [
+						'id' => (int)($card['id'] ?? 0),
+						'title' => mb_substr((string)($card['title'] ?? ''), 0, 100),
+						'boardId' => $boardId,
+						'boardTitle' => mb_substr((string)($board['title'] ?? ''), 0, 40),
+						'stackId' => (int)($stack['id'] ?? 0),
+						'stackTitle' => mb_substr((string)($stack['title'] ?? ''), 0, 40),
+						'duedate' => $due->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+						'overdue' => $due < new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
+					];
+				}
+			}
+		}
+		usort($rows, static fn (array $left, array $right): int =>
+			[$left['duedate'], $left['boardId'], $left['id']] <=> [$right['duedate'], $right['boardId'], $right['id']]);
+		$total = count($rows);
+		$rows = array_slice($rows, 0, $limit);
+		$result = [
+			'due_before' => $before->format(\DateTimeInterface::ATOM),
+			'due_after' => $after?->format(\DateTimeInterface::ATOM),
+			'total' => $total,
+			'returned' => count($rows),
+			'omitted' => $total - count($rows),
+			'failed_board_ids' => $failedBoardIds,
+			'cards' => $rows,
+		];
+		if ($result['omitted'] > 0) {
+			$result['note'] = 'Narrow the date range or use a smaller limit.';
+		}
+		while ($result['cards'] !== [] && strlen(json_encode($result, JSON_THROW_ON_ERROR)) > 7500) {
+			array_pop($result['cards']);
+			$result['returned']--;
+			$result['omitted']++;
+			$result['note'] = 'Narrow the date range or use a smaller limit.';
+		}
+		if (strlen(json_encode($result, JSON_THROW_ON_ERROR)) > 7500) {
+			throw ApiException::tooLarge('Due-date response exceeds the size limit.');
+		}
+		return $result;
+	}
+
+	private function dueDateBound(?string $value, string $name): ?\DateTimeImmutable {
+		if ($value === null) {
+			return null;
+		}
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/', $value)) {
+			throw ApiException::badRequest("$name must be an ISO 8601 datetime with a UTC offset.");
+		}
+		try {
+			return new \DateTimeImmutable($value);
+		} catch (\Exception) {
+			throw ApiException::badRequest("$name must be a valid datetime.");
+		}
+	}
+
+	private function cardDueDate(mixed $value): ?\DateTimeImmutable {
+		if (!is_string($value) || $value === '') {
+			return null;
+		}
+		try {
+			return new \DateTimeImmutable($value);
+		} catch (\Exception) {
+			return null;
+		}
+	}
+
+	/** @return array<string, mixed> */
 	public function readCard(int $boardId, int $stackId, int $cardId): array {
 		$this->assertDeckEnabled();
 		$stacks = Server::get(StackService::class);
