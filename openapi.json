@@ -14,7 +14,7 @@
   },
   "info": {
     "title": "Bridgette",
-    "version": "0.4.0",
+    "version": "0.6.2",
     "description": "Current-user Nextcloud operations for full listings, version-checked writes, and byte-preserving contact changes.",
     "license": {"name": "AGPL-3.0-or-later"}
   },
@@ -125,7 +125,7 @@
           {"name": "boardId", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1}, "description": "Optional accessible board filter when the cross-board scan exceeds 100 boards."},
           {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25}}
         ],
-        "responses": {"200": {"description": "Earliest due cards, totals, and failed board IDs; at most 7500 bytes."}, "400": {"description": "Invalid bound or limit"}, "413": {"description": "Scan or response cap exceeded"}}
+        "responses": {"200": {"description": "Earliest due cards with doc_type=deck_card, totals, and failed board IDs; at most 7500 bytes."}, "400": {"description": "Invalid bound or limit"}, "413": {"description": "Scan or response cap exceeded"}}
       }
     },
     "/index.php/apps/bridgette/api/v1/deck/{boardId}": {

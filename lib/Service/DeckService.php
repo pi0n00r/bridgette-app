@@ -145,6 +145,7 @@ final class DeckService {
 						continue;
 					}
 					$rows[] = [
+						'doc_type' => 'deck_card',
 						'id' => (int)($card['id'] ?? 0),
 						'title' => mb_substr((string)($card['title'] ?? ''), 0, 100),
 						'boardId' => $boardId,
@@ -326,6 +327,7 @@ final class DeckService {
 			}
 		}
 		return [
+			'doc_type' => 'deck_card',
 			'id' => (int)$card['id'],
 			'title' => (string)($card['title'] ?? ''),
 			'stackId' => $stackId,
