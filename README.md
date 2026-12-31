@@ -64,7 +64,8 @@ gives Assistant purpose-built actions for those jobs:
 - compact complete-board and exact single-card Deck reads support workflows
   that require archived-card coverage or a card ETag;
 - a bounded due-date read lists open cards across the signed-in user's accessible
-  boards, ordered by due time and limited to 50 returned cards;
+  boards, ordered by due time and limited to 50 returned cards; supply `boardId`
+  to narrow the scan when more than 100 boards are accessible;
 - a received note can be read by its global file ID when Nextcloud mounted the
   share outside the recipient's Notes folder; this fallback is read-only and
   does not expose ordinary or owner-local files.

@@ -148,6 +148,10 @@ def main() -> None:
 		assert due_result["total"] == due_result["returned"] == 2, due_result
 		assert {item["id"] for item in due_result["cards"]} == set(due_ids), due_result
 		assert {item["boardId"] for item in due_result["cards"]} == {board_id, second_board_id}
+		filtered = call("GET", due_route + range_query + f"&boardId={board_id}")
+		assert filtered["total"] == 1 and filtered["cards"][0]["boardId"] == board_id, filtered
+		assert call("GET", due_route + range_query + f"&boardId={board_id}", user="reviewer")["total"] == 0
+		assert call("GET", due_route + range_query + "&boardId=0", expected=400)["error"] == "bad_request"
 		assert call("GET", due_route + range_query, user="reviewer")["total"] == 0
 		assert call("GET", due_route + "?dueBefore=2027-01-03T00:00:00", expected=400)["error"] == "bad_request"
 
