@@ -45,6 +45,7 @@ final class DeckServiceCompatibilityTest extends TestCase {
 
 		$summary = $this->invoke('cardSummary', $card, 2, 140);
 
+		self::assertSame('deck_card', $summary['doc_type']);
 		self::assertSame($card['done'], $summary['done']);
 		self::assertTrue($this->invoke('includeCard', $card, 'done', null, null));
 		self::assertFalse($this->invoke('includeCard', $card, 'open', null, null));

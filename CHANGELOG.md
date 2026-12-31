@@ -13,6 +13,12 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.6.2 - 2026-12-31
+
+- Align Deck card summaries and due-date rows with the standalone 0.313.0
+  linkable-result contract by adding the stable `doc_type: "deck_card"` field.
+  Current-user scope and response bounds stay in place.
+
 ## 0.6.1 - 2026-12-31
 
 - Let the bounded due-date endpoint select one accessible Deck board with
