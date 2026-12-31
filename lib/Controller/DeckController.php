@@ -60,8 +60,9 @@ final class DeckController extends ApiController {
 		?string $dueAfter = null,
 		?string $assignedTo = null,
 		int $limit = 25,
+		?int $boardId = null,
 	): DataResponse {
-		return $this->respond(fn (): array => $this->deck->dueDateCards($dueBefore, $dueAfter, $assignedTo, $limit));
+		return $this->respond(fn (): array => $this->deck->dueDateCards($dueBefore, $dueAfter, $assignedTo, $limit, $boardId));
 	}
 
 	#[NoAdminRequired]

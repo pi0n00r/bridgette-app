@@ -93,6 +93,7 @@ final class DeckService {
 		?string $dueAfter = null,
 		?string $assignedTo = null,
 		int $limit = 25,
+		?int $boardId = null,
 	): array {
 		$this->assertDeckEnabled();
 		if ($limit < 1 || $limit > 50) {
@@ -104,9 +105,9 @@ final class DeckService {
 			throw ApiException::badRequest('dueAfter must be earlier than dueBefore.');
 		}
 		// BoardService is scoped to the authenticated Nextcloud user.
-		$boards = Server::get(BoardService::class)->findAll(-1, false, false);
+		$boards = $this->selectDueDateBoards(Server::get(BoardService::class)->findAll(-1, false, false), $boardId);
 		if (count($boards) > 100) {
-			throw ApiException::tooLarge('More than 100 accessible boards; narrow the board set before listing due dates.');
+			throw ApiException::tooLarge('More than 100 accessible boards; supply boardId to narrow the due-date listing.');
 		}
 		$stackService = Server::get(StackService::class);
 		$rows = [];
@@ -182,6 +183,21 @@ final class DeckService {
 			throw ApiException::tooLarge('Due-date response exceeds the size limit.');
 		}
 		return $result;
+	}
+
+	/**
+	 * @param list<object|array<string, mixed>> $boards
+	 * @return list<object|array<string, mixed>>
+	 */
+	private function selectDueDateBoards(array $boards, ?int $boardId): array {
+		if ($boardId === null) {
+			return $boards;
+		}
+		if ($boardId < 1) {
+			throw ApiException::badRequest('boardId must be a positive integer.');
+		}
+		return array_values(array_filter($boards, fn (mixed $board): bool =>
+			(int)($this->arrayValue($board)['id'] ?? 0) === $boardId));
 	}
 
 	private function dueDateBound(?string $value, string $name): ?\DateTimeImmutable {

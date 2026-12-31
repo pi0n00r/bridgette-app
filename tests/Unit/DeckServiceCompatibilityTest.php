@@ -66,6 +66,16 @@ final class DeckServiceCompatibilityTest extends TestCase {
 		$this->invoke('dueDateBound', '2027-01-04T09:00:00', 'dueBefore');
 	}
 
+	public function testDueDateBoardFilterCanNarrowLargeAccessibleSet(): void {
+		$boards = array_map(static fn (int $id): array => ['id' => $id], range(1, 101));
+
+		self::assertCount(101, $this->invoke('selectDueDateBoards', $boards, null));
+		self::assertSame([['id' => 73]], $this->invoke('selectDueDateBoards', $boards, 73));
+		self::assertSame([], $this->invoke('selectDueDateBoards', $boards, 999));
+		$this->expectException(\OCA\Bridgette\Exception\ApiException::class);
+		$this->invoke('selectDueDateBoards', $boards, 0);
+	}
+
 	public function testInvalidCardDateIsIgnored(): void {
 		self::assertNull($this->invoke('cardDueDate', 'not-a-date'));
 		self::assertNull($this->invoke('cardDueDate', null));

@@ -13,6 +13,13 @@ AI-NOTICE:Contact=https://github.com/pi0n00r/bridgette-app/issues
 
 # Changelog
 
+## 0.6.1 - 2026-12-31
+
+- Let the bounded due-date endpoint select one accessible Deck board with
+  `boardId`. A user with more than 100 accessible boards can now narrow the
+  scan as the 0.6.0 error message advised. Invalid and inaccessible IDs do not
+  widen the current-user scope.
+
 ## 0.6.0 - 2026-12-30
 
 - Add a current-user Deck due-date endpoint across accessible active boards.
